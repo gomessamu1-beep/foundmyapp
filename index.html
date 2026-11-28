@@ -828,8 +828,6 @@
           setPluggyTransactionsLoadedAt(new Date().toISOString());
           if (data?.partialError) {
             setPluggyTransactionsError(((Array.isArray(data.errors) ? data.errors.join(" ") : "") || "Algumas contas não retornaram todas as movimentações.") + " O histórico já salvo foi preservado.");
-          } else if (movimentosSemVinculo > 0) {
-            setPluggyTransactionsError(movimentosSemVinculo + " movimentação(ões) não foram importadas porque a conta Pluggy correspondente não está vinculada em Cadastros > API. Confira o vínculo da conta bancária.");
           } else if (!recebidas.length) {
             setPluggyTransactionsError(atualizado.length
               ? "A Pluggy não retornou novas movimentações nesta consulta. Exibindo o histórico salvo; nenhum registro foi apagado."
