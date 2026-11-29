@@ -1,0 +1,16 @@
+{
+  "name": "FoundMyApp",
+  "short_name": "FoundMyApp",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FAF8F2",
+  "theme_color": "#244328",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
