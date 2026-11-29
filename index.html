@@ -7141,6 +7141,8 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
             ) : h('div', null,
               h('div', { style: { fontSize: 14, marginBottom: 10 } }, h('b', null, "Descrição: "), concilEditModal.item.itemRef.descricao),
               concilEditModal.item.itemRef.observacao && h('div', { style: { fontSize: 14, marginBottom: 10 } }, h('b', null, "Observação: "), concilEditModal.item.itemRef.observacao),
+              h('div', { style: { fontSize: 14, marginBottom: 10 } }, h('b', null, "Categoria: "), getCategoria(concilEditModal.item.itemRef.categoriaId)?.nome || '-'),
+              h('div', { style: { fontSize: 14, marginBottom: 10 } }, h('b', null, "Subcategoria: "), getSubcategoria(concilEditModal.item.itemRef.categoriaId, concilEditModal.item.itemRef.subcategoriaId)?.nome || '-'),
               h('div', { style: { fontSize: 14, marginBottom: 10 } }, h('b', null, "Valor: "), showMoney(concilEditModal.item.itemRef.recorrente ? concilEditModal.item.itemRef.valorParcela : (concilEditModal.item.itemRef.valorParcela || concilEditModal.item.itemRef.total))), h('div', { style: { fontSize: 14, marginBottom: 10 } }, h('b', null, "Status: "), concilEditModal.item.itemRef.status), h('div', { style: { fontSize: 14, marginBottom: 16 } }, h('b', null, "Baixado em: "), formatDateBR(concilEditModal.item.itemRef.dataBaixa), ` (${getConta(concilEditModal.item.itemRef.bancoBaixaId)?.nome || '-'})`),
               
               (() => {
