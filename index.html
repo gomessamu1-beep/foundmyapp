@@ -2885,52 +2885,118 @@
           if (!window.pdfjsLib) throw new Error("Leitor de PDF indisponível. Atualize a página e tente novamente.");
           const buffer = await file.arrayBuffer();
           const pdf = await window.pdfjsLib.getDocument({ data:new Uint8Array(buffer), disableWorker:true, isEvalSupported:false }).promise;
-          let linhas = [], texto = "";
-          // Analisa todas as páginas; capas e resumos são descartados pelo padrão das movimentações.
+          const paginas=[], todasLinhas=[];
+          // Lê todas as páginas para localizar o mês/ano do próprio extrato.
           for (let numero=1; numero<=pdf.numPages; numero++) {
-            const page = await pdf.getPage(numero), content = await page.getTextContent(), grupos = [];
-            (content.items || []).filter(x => x.str && x.str.trim()).forEach(item => {
-              const y = Number(item.transform && item.transform[5] || 0);
-              let g = grupos.find(x => Math.abs(x.y-y) <= 2.5);
-              if (!g) { g={y,itens:[]}; grupos.push(g); }
-              g.itens.push({x:Number(item.transform && item.transform[4] || 0),str:item.str.trim()});
+            const page=await pdf.getPage(numero), content=await page.getTextContent(), grupos=[];
+            (content.items||[]).filter(x=>x.str&&x.str.trim()).forEach(item=>{
+              const y=Number(item.transform&&item.transform[5]||0);
+              let grupo=grupos.find(g=>Math.abs(g.y-y)<=2.5);
+              if(!grupo){grupo={y,itens:[]};grupos.push(grupo);}
+              grupo.itens.push({x:Number(item.transform&&item.transform[4]||0),str:item.str.trim()});
             });
-            grupos.sort((a,b)=>b.y-a.y).forEach(g => {
-              const linha=g.itens.sort((a,b)=>a.x-b.x).map(x=>x.str).join(" ").replace(/\s+/g," ").trim();
-              if(linha){linhas.push(linha);texto+=linha+"\n";}
-            });
+            grupos.sort((a,b)=>b.y-a.y);
+            const linhas=grupos.map(g=>({
+              y:g.y,
+              itens:g.itens.sort((a,b)=>a.x-b.x),
+              texto:g.itens.map(i=>i.str).join(" ").replace(/\s+/g," ").trim()
+            })).filter(l=>l.texto);
+            paginas.push(linhas);
+            todasLinhas.push(...linhas.map(l=>l.texto));
           }
-          const competenciaImportacao=String(month||currentMonth()).slice(0,7), partesCompetencia=competenciaImportacao.split("-"), ano=Number(partesCompetencia[0]), mesCompetencia=partesCompetencia[1];
+
+          // A data é obtida do cabeçalho do extrato; a competência selecionada na tela
+          // nunca é usada para montar a data das movimentações.
+          const textoCompleto=todasLinhas.join("\n");
+          const meses={janeiro:"01",fevereiro:"02",marco:"03","março":"03",abril:"04",maio:"05",junho:"06",julho:"07",agosto:"08",setembro:"09",outubro:"10",novembro:"11",dezembro:"12"};
+          const referencia=textoCompleto.match(/\b(janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s*[/ de-]+\s*(20\d{2})\b/i);
+          if(!referencia) throw new Error("Não consegui identificar o mês e o ano no cabeçalho do extrato. Nenhuma data foi substituída pela competência selecionada.");
+          const chaveMes=normalizarTextoImportacao(referencia[1]).replace(/[^a-z]/g,"");
+          const mesExtrato=meses[chaveMes]||meses[referencia[1].toLowerCase()];
+          const anoExtrato=Number(referencia[2]);
+          if(!mesExtrato||!anoExtrato) throw new Error("A referência de mês/ano do extrato não é válida.");
+
           const registros=[], chavesRegistros=new Set();
-          linhas.forEach(linha=>{
-            const dm=linha.match(/^(\d{2})\/(\d{2})(?:\/(\d{4}))?\s+/);
-            if(!dm || /saldo anterior|saldo inicial|saldo final|total de cr[eé]ditos|total de d[eé]bitos/i.test(linha)) return;
-            const valores=linha.match(/-?\d{1,3}(?:\.\d{3})*,\d{2}/g);
-            if(!valores || valores.length<2) return;
-            const data=String(ano).padStart(4,"0")+"-"+String(mesCompetencia).padStart(2,"0")+"-"+dm[1];
-            const pos=linha.lastIndexOf(valores[valores.length-2]);
-            const descricao=linha.slice(dm[0].length,pos).trim();
-            if(!descricao) return;
-            const converter=v=>{const n=Number(String(v).replace(/\./g,"").replace(",",".").replace(/-/g,""));return /-/.test(v)?-n:n;};
-            const movimento=converter(valores[valores.length-2]), saldo=converter(valores[valores.length-1]);
-            const chave=[data,normalizarTextoImportacao(descricao),movimento,saldo].join("|");
+          const regexMoeda=/^\(?-?\d{1,3}(?:\.\d{3})*,\d{2}-?\)?$/;
+          const converter=v=>{
+            const limpo=String(v||"").replace(/[()]/g,"").replace(/\./g,"").replace(",",".");
+            const n=Number(limpo.replace(/-/g,""));
+            return /-/.test(v)||/^\(.*\)$/.test(v)?-n:n;
+          };
+          const adicionarRegistro=pendente=>{
+            if(!pendente||!pendente.data||!pendente.descricao||!Number.isFinite(pendente.movimento)) return;
+            const data=pendente.data;
+            const chave=[data,normalizarTextoImportacao(pendente.descricao),pendente.documento||"",pendente.movimento].join("|");
             if(chavesRegistros.has(chave)) return;
             chavesRegistros.add(chave);
-            const campos={data,descricao,documento:"",movimento,saldo}, mapa=cfg.mapa||{}, registro={};
+            const campos={data,descricao:pendente.descricao.trim(),documento:pendente.documento||"",movimento:pendente.movimento,saldo:Number.isFinite(pendente.saldo)?pendente.saldo:null};
+            const mapa=cfg.mapa||{},registro={};
             Object.entries(campos).forEach(([origem,valor])=>{const destino=mapa[origem]||origem;if(destino!=="ignorar")registro[destino]=valor;});
-            registros.push({data:registro.data??"",descricao:registro.descricao??"",documento:registro.documento??"",movimento:registro.movimento??null,saldo:registro.saldo??null});
+            registros.push({data:registro.data??data,descricao:registro.descricao??campos.descricao,documento:registro.documento??campos.documento,movimento:registro.movimento??campos.movimento,saldo:registro.saldo??campos.saldo});
+          };
+
+          // Só percorre o quadro "Movimentação" da conta corrente. A relação de PIX
+          // da página 4 é complementar e repete operações já exibidas nas páginas 2 e 3.
+          paginas.forEach(linhas=>{
+            const inicio=linhas.findIndex(l=>/\bdata\b/i.test(l.texto)&&/movimento\s*\(?r\$\)?/i.test(l.texto)&&/descri[cç][aã]o/i.test(l.texto));
+            if(inicio<0) return;
+            let dataAtual="",pendente=null, dentroTabela=false;
+            const concluir=()=>{adicionarRegistro(pendente);pendente=null;};
+            for(let i=inicio+1;i<linhas.length;i++){
+              const linha=linhas[i],texto=linha.texto;
+              if(/saldos por per[ií]odo|comprovantes de pagamento|transfer[eê]ncias entre contas|cr[eé]ditos contratados/i.test(texto)) break;
+              const itens=linha.itens;
+              const itemData=itens.find(x=>x.x<60&&/^\d{2}\/\d{2}$/.test(x.str));
+              if(itemData) {
+                const [dia,mes]=itemData.str.split("/");
+                if(mes!==mesExtrato) continue;
+                dataAtual=anoExtrato+"-"+mesExtrato+"-"+dia;
+                dentroTabela=true;
+              }
+              if(!dentroTabela) continue;
+              if(/saldo em 31\/\d{2}|saldo em 30\/\d{2}/i.test(texto)) continue;
+
+              const descricaoItens=itens.filter(x=>x.x>=55&&x.x<290).map(x=>x.str).filter(s=>!/^data$|^descri[cç][aã]o$/i.test(s));
+              const documentoItens=itens.filter(x=>x.x>=290&&x.x<400).map(x=>x.str).filter(s=>s!=="-"&&!/^n[ºo]$|^documento$/i.test(s));
+              const movimentoItens=itens.filter(x=>x.x>=400&&x.x<490).map(x=>x.str).filter(s=>regexMoeda.test(s));
+              const saldoItens=itens.filter(x=>x.x>=490).map(x=>x.str).filter(s=>regexMoeda.test(s));
+              const descricaoLinha=descricaoItens.join(" ").replace(/\s+/g," ").trim();
+              const documentoLinha=documentoItens.join(" ").trim();
+              if(descricaoLinha&&pendente) pendente.descricao=(pendente.descricao+" "+descricaoLinha).replace(/\s+/g," ").trim();
+
+              if(movimentoItens.length){
+                // Cada valor na coluna Movimento representa uma operação, mesmo quando
+                // a linha não contém saldo. O saldo é opcional e não condiciona a leitura.
+                if(pendente) concluir();
+                const descricaoAtual=descricaoLinha;
+                const movimento=converter(movimentoItens[movimentoItens.length-1]);
+                const saldo=saldoItens.length?converter(saldoItens[saldoItens.length-1]):NaN;
+                pendente={data:dataAtual,descricao:descricaoAtual,documento:documentoLinha,movimento,saldo};
+              } else if(pendente&&documentoLinha&&!pendente.documento) {
+                pendente.documento=documentoLinha;
+              }
+            }
+            concluir();
           });
-          if(!registros.length) throw new Error("Não encontrei movimentações em nenhuma página deste PDF. Confira se o arquivo corresponde ao layout selecionado.");
-          setExtratoSantanderPreview(registros.map((r,i)=>({...r,id:`extrato-${Date.now()}-${i}`,categoriaId:"",subcategoriaId:"",lancado:extratoItemJaLancado(r)}))); 
+
+          if(!registros.length) throw new Error("Não encontrei movimentações no quadro Conta Corrente. O leitor analisou as "+pdf.numPages+" páginas, mas não identificou linhas válidas no layout.");
+          setExtratoSantanderPreview(registros.map((r,i)=>({...r,id:`extrato-${Date.now()}-${i}`,categoriaId:"",subcategoriaId:"",lancado:extratoItemJaLancado(r)})));
           setExtratoSantanderModalOpen(true);
           const resumo={};
-          [["saldoInicial",/saldo inicial|saldo anterior/i],["creditos",/total de cr[eé]ditos|cr[eé]ditos/i],["debitos",/total de d[eé]bitos|d[eé]bitos/i],["saldoFinal",/saldo final/i]].forEach(([k,rx])=>{
-            const l=linhas.find(x=>rx.test(x)), v=l&&l.match(/-?\d{1,3}(?:\.\d{3})*,\d{2}/g);
-            if(v&&v.length) resumo[k]=valorMoedaPDF(v[v.length-1]);
-          });
+          const linhaResumo=todasLinhas.find(x=>/saldo de conta corrente em 31\/\d{2}/i.test(x));
+          const linhaFinal=todasLinhas.find(x=>/saldo de conta corrente em 30\/\d{2}/i.test(x));
+          const linhaCreditos=todasLinhas.find(x=>/total de cr[eé]ditos/i.test(x));
+          const linhaDebitos=todasLinhas.find(x=>/total de d[eé]bitos/i.test(x));
+          const extrairUltimo=linha=>{const v=linha&&linha.match(/-?\d{1,3}(?:\.\d{3})*,\d{2}-?/g);return v&&v.length?valorMoedaPDF(v[v.length-1]):null;};
+          if(linhaResumo) resumo.saldoInicial=extrairUltimo(linhaResumo);
+          if(linhaCreditos) resumo.creditos=extrairUltimo(linhaCreditos);
+          if(linhaDebitos) resumo.debitos=extrairUltimo(linhaDebitos);
+          if(linhaFinal) resumo.saldoFinal=extrairUltimo(linhaFinal);
           setExtratoSantanderResumo(resumo);
-        } catch(err) { setExtratoSantanderErro(err && err.message || "Não foi possível interpretar o PDF."); }
-        finally { setExtratoSantanderLendo(false); event.target.value=""; }
+        } catch(err) {
+          console.error("[FoundMyApp] Erro ao ler extrato Santander:",err);
+          setExtratoSantanderErro(err&&err.message||"Não foi possível interpretar o PDF.");
+        } finally { setExtratoSantanderLendo(false); event.target.value=""; }
       }
 
       function atualizarItemExtrato(id, campo, valor) {
