@@ -1337,8 +1337,8 @@
       function getSubcategoria(catId, subId) { const cat = getCategoria(catId); if (!cat || !cat.subcategorias) return null; return cat.subcategorias.find(s => s.id === subId) || null; }
 
       function isFaturaFechada(comp) { return faturasFechadas[comp] ? true : false; }
-      function isDiaFechado(dataStr) { return !!diasFechados[dataStr]; }
-      function isMesFechado(compStr) { return !!mesesFechados[compStr]; }
+      function isDiaFechado(dataStr) { const competencia = String(dataStr || '').slice(0, 7); if (mesesFechados[competencia] === false) return false; return !!diasFechados[dataStr]; }
+      function isMesFechado(compStr) { return mesesFechados[compStr] === false ? false : !!mesesFechados[compStr]; }
 
       const fechadaAtual = isFaturaFechada(month);
 
@@ -1663,7 +1663,7 @@
           else novosDiasFechados[data] = true;
         }
         const novosMesesFechados = { ...(mesesFechados || {}) };
-        if (abrir) delete novosMesesFechados[concilCalMes || currentMonth()];
+        if (abrir) novosMesesFechados[concilCalMes || currentMonth()] = false;
         else novosMesesFechados[concilCalMes || currentMonth()] = true;
         setDiasFechados(novosDiasFechados);
         setMesesFechados(novosMesesFechados);
