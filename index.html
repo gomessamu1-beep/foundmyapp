@@ -2888,7 +2888,7 @@
             const registro={};
             Object.entries(campos).forEach(([origem,valor])=>{const destino=mapa[origem]||origem;if(destino!=="ignorar")registro[destino]=valor;});
             // Mantém os nomes padronizados exigidos pela prévia, mesmo que um campo tenha sido marcado para ignorar.
-            registros.push({data:registro.data??data,descricao:registro.descricao??descricao,documento:registro.documento??"",movimento:registro.movimento??campos.movimento,saldo:registro.saldo??campos.saldo});
+            registros.push({data:registro.data??"",descricao:registro.descricao??"",documento:registro.documento??"",movimento:registro.movimento??null,saldo:registro.saldo??null});
           });
           if(!registros.length) throw new Error("Não encontrei movimentações nas páginas configuradas ("+paginas.join(", ")+"). Confira o PDF e o layout selecionado.");
           setExtratoSantanderPreview(registros);
@@ -7302,7 +7302,7 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
                 ),
                 h('div',{style:{overflowX:'auto'}},h('table',null,
                   h('thead',null,h('tr',null,h('th',null,'Data'),h('th',null,'Descrição'),h('th',null,'Documento'),h('th',{className:'right'},'Movimento (R$)'),h('th',{className:'right'},'Saldo (R$)'))),
-                  h('tbody',null,extratoSantanderPreview.map((item,i)=>h('tr',{key:i},h('td',null,formatDateBR(item.data)),h('td',null,item.descricao),h('td',null,item.documento||'—'),h('td',{className:'right num'},showMoney(item.movimento)),h('td',{className:'right num'},showMoney(item.saldo))))),
+                  h('tbody',null,extratoSantanderPreview.map((item,i)=>h('tr',{key:i},h('td',null,(item.data?formatDateBR(item.data):'—')),h('td',null,item.descricao||'—'),h('td',null,item.documento||'—'),h('td',{className:'right num'},item.movimento==null?'—':showMoney(item.movimento)),h('td',{className:'right num'},item.saldo==null?'—':showMoney(item.saldo))))),
                   h('tfoot',null,h('tr',null,h('td',{colSpan:5,style:{fontWeight:'bold',textAlign:'right'}},extratoSantanderPreview.length+' movimentação(ões) identificada(s) — somente prévia')))
                 ))
               ),
