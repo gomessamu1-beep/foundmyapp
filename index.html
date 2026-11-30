@@ -308,7 +308,7 @@
       const [concilTab, setConcilTab] = useState(() => sessionStorage.getItem("fatura-conciltab-v1") || "movimentacoes");
       const [concilCalMes, setConcilCalMes] = useState(currentMonth());
 
-      const extratoSantanderStorageKey = "foundmyapp-extrato-pdf-v1:" + (session?.user?.id || "local");
+      const extratoSantanderStorageKey = "foundmyapp-extrato-pdf-v1";
       const extratoSantanderSalvoInicial = (() => {
         try { return JSON.parse(localStorage.getItem(extratoSantanderStorageKey) || "null") || {}; }
         catch (_) { return {}; }
