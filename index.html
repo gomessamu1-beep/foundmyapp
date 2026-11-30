@@ -6782,9 +6782,6 @@
             h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 } },
               h('div', { style: { fontSize: 18, fontWeight: 'bold' } }, 'Conciliação Bancária'),
               h('div', { style:{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'} },
-                h('label', { className:'primary', style:{display:'inline-flex',alignItems:'center',gap:7,padding:'9px 13px',borderRadius:7,cursor:'pointer',whiteSpace:'nowrap'} }, '📄 Importar extrato Santander',
-                  h('input', { type:'file', accept:'application/pdf,.pdf', style:{display:'none'}, onChange:lerExtratoConsolidadoSantander })
-                ),
                 h('button', { type: 'button', className: 'primary', onClick: () => { setLrTipo('despesa'); setLrDescricao(''); setLrObservacao(''); setLrData(currentDate()); setLrValor(''); setLrContaOrigem(concilContaId || ''); setLrContaDestino(''); setLrCategoriaId(''); setLrSubcategoriaId(''); setLrIsTransferencia(false); setLrError(''); setLrModalOpen(true); } }, h(Plus), ' Novo Lançamento')
               )
             ),
@@ -7169,7 +7166,8 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
               ),
               concilTab === 'movimentacoes' && h(React.Fragment, null,
               h('div', { style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap',marginBottom:12} },
-                h('div',{style:{fontSize:16,fontWeight:'bold'}}, "Movimentação Detalhada do Período Filtrado")
+                h('div',{style:{fontSize:16,fontWeight:'bold'}}, "Movimentação Detalhada do Período Filtrado"),
+                h('label', { className:'action-btn', title:'Importar extrato consolidado Santander', style:{display:'inline-flex',alignItems:'center',justifyContent:'center',gap:9,padding:'10px 16px',borderRadius:9,border:'1px solid var(--green)',background:'var(--green-soft)',color:'var(--green)',fontWeight:700,fontSize:13,cursor:'pointer',whiteSpace:'nowrap',boxShadow:'0 2px 5px rgba(0,0,0,.06)'} }, h(FileText,{size:17}), ' Importar extrato Santander', h('input',{type:'file',accept:'application/pdf,.pdf',style:{display:'none'},onChange:lerExtratoConsolidadoSantander}))
               ),
               h('div',{style:{fontSize:12,color:'var(--ink-soft)',marginBottom:12}}, "Layout: Extrato Consolidado Santander. Leitura das páginas 2 e 3; página 4 ignorada para evitar duplicidades. A prévia não grava nem altera lançamentos."),
               extratoSantanderLendo && h('div',{className:'warning-box',style:{marginBottom:12}}, "Lendo PDF do Santander…"),
