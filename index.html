@@ -270,6 +270,7 @@
       const [conferenciaErro, setConferenciaErro] = useState("");
       const [menuMobileOpen, setMenuMobileOpen] = useState(false);
       const [cadastroTab, setCadastroTab] = useState(() => sessionStorage.getItem('fatura-cadtab-v1') || "cartoes");
+      const [apiSubTab, setApiSubTab] = useState("integracoes");
       const [tiposMovimentacao,setTiposMovimentacao]=useState([]);
       const [paramTipo,setParamTipo]=useState("PAGAMENTO"),[paramDescricao,setParamDescricao]=useState(""),[paramExigeBanco,setParamExigeBanco]=useState(false),[paramExigeCartao,setParamExigeCartao]=useState(false),[paramEditId,setParamEditId]=useState("");
       const [categoriaTipoTab, setCategoriaTipoTab] = useState(() => sessionStorage.getItem("fatura-categoriatipo-v1") || "despesa");
@@ -5956,6 +5957,11 @@
               h('button',{className:cadastroTab==="contabilidade"?"active":"",onClick:()=>{setCadastroTab("contabilidade");setContabTab("plano");setScreen("cadastros-contabilidade");}}, "📚 Contabilidade")
             ),
             cadastroTab === "api" && h(React.Fragment, null,
+              h('div',{className:'sub-nav',style:{marginBottom:14}},
+                h('button',{type:'button',className:apiSubTab==="integracoes"?"active":"",onClick:()=>setApiSubTab("integracoes")},"🔌 Integrações"),
+                h('button',{type:'button',className:apiSubTab==="layouts"?"active":"",onClick:()=>setApiSubTab("layouts")},"📄 Layouts")
+              ),
+              apiSubTab === "integracoes" && h(React.Fragment,null,
               h('div',{style:{display:'flex',alignItems:'center',gap:12,padding:14,border:'1px solid var(--line)',borderRadius:12,background:'var(--surface-2)',marginBottom:14}},
                 h('div',{style:{width:46,height:46,borderRadius:12,display:'grid',placeItems:'center',background:'#eef2ff',color:'#4338ca'}},h(RefreshCw,{size:24})),
                 h('div',null,h('strong',{style:{fontSize:16,display:'block'}},'Integração Pluggy'),h('span',{style:{fontSize:12,color:'var(--ink-soft)'}},'Centralize aqui os vínculos entre suas contas e as contas retornadas pela Pluggy.'))
@@ -5981,6 +5987,16 @@
                     pluggyAccounts.filter(a=>String(a.type||'').toUpperCase()==='BANK').map(a=>h('option',{key:a.id,value:String(a.id)},(a.connector||'Banco')+' — '+(a.name||'Conta')+(a.number?' • '+a.number:'')))
                   )
                 ))) : h('div',{style:{padding:12,textAlign:'center',color:'var(--ink-soft)'}},'Cadastre primeiro suas contas em Bancos e Caixas.')
+              )
+              ),
+              apiSubTab === "layouts" && h('div',{className:'form-card',style:{padding:18}},
+                h('div',{style:{display:'flex',alignItems:'center',gap:12,marginBottom:10}},
+                  h('div',{style:{width:44,height:44,borderRadius:12,display:'grid',placeItems:'center',background:'var(--green-soft)',color:'var(--green)'}},h(FileText,{size:22})),
+                  h('div',null,h('strong',{style:{fontSize:16,display:'block'}},'Layouts de importação'),h('span',{style:{fontSize:12,color:'var(--ink-soft)'}},'Gerencie os formatos utilizados para interpretar arquivos PDF e extratos bancários.'))
+                ),
+                h('div',{style:{padding:14,border:'1px dashed var(--line)',borderRadius:10,color:'var(--ink-soft)',fontSize:13}},
+                  'A área de Layouts está criada. Aqui ficará o cadastro e a configuração dos formatos de importação, como o Extrato Consolidado Santander.'
+                )
               )
             ),
             cadastroTab === "parametros" && renderParametrosMovimentacao(),
