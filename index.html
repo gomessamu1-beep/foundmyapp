@@ -2857,7 +2857,8 @@
           const pdf = await window.pdfjsLib.getDocument({ data:new Uint8Array(buffer), disableWorker:true, isEvalSupported:false }).promise;
           let linhas = [], texto = "";
           // As movimentações ficam nas páginas 2 e 3; a página 4 repete PIX.
-          for (const numero of paginas) {\n            if(ignorar.has(numero)) continue;
+          for (const numero of paginas) {
+            if(ignorar.has(numero)) continue;
             if (numero > pdf.numPages) continue;
             const page = await pdf.getPage(numero), content = await page.getTextContent(), grupos = [];
             (content.items || []).filter(x => x.str && x.str.trim()).forEach(item => {
