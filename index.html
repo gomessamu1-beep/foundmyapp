@@ -2889,14 +2889,14 @@
               if(linha){linhas.push(linha);texto+=linha+"\n";}
             });
           }
-          const anoMatch=texto.match(/\b(20\d{2})\b/), ano=anoMatch?Number(anoMatch[1]):new Date().getFullYear();
+          const competenciaImportacao=String(month||currentMonth()).slice(0,7), partesCompetencia=competenciaImportacao.split("-"), ano=Number(partesCompetencia[0]), mesCompetencia=partesCompetencia[1];
           const registros=[], chavesRegistros=new Set();
           linhas.forEach(linha=>{
             const dm=linha.match(/^(\d{2})\/(\d{2})(?:\/(\d{4}))?\s+/);
             if(!dm || /saldo anterior|saldo inicial|saldo final|total de cr[eé]ditos|total de d[eé]bitos/i.test(linha)) return;
             const valores=linha.match(/-?\d{1,3}(?:\.\d{3})*,\d{2}/g);
             if(!valores || valores.length<2) return;
-            const data=(dm[3]||String(ano))+"-"+dm[2]+"-"+dm[1];
+            const data=String(ano).padStart(4,"0")+"-"+String(mesCompetencia).padStart(2,"0")+"-"+dm[1];
             const pos=linha.lastIndexOf(valores[valores.length-2]);
             const descricao=linha.slice(dm[0].length,pos).trim();
             if(!descricao) return;
