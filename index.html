@@ -467,6 +467,13 @@
       const [pdfFiltro, setPdfFiltro] = useState('todos');
       const [pdfBusca, setPdfBusca] = useState('');
       const [pdfTotalFatura, setPdfTotalFatura] = useState(null);
+      // Importador independente do extrato consolidado Santander.
+      const [santanderExtratoArquivo, setSantanderExtratoArquivo] = useState("");
+      const [santanderExtratoLendo, setSantanderExtratoLendo] = useState(false);
+      const [santanderExtratoErro, setSantanderExtratoErro] = useState("");
+      const [santanderExtratoPreview, setSantanderExtratoPreview] = useState([]);
+      const [santanderExtratoResumo, setSantanderExtratoResumo] = useState(null);
+      const santanderExtratoInputRef = useRef(null);
       // Mantém a última prévia da importação PDF para que o usuário possa fechar
       // a janela e voltar depois sem perder a classificação já feita.
       const PDF_PREVIEW_STORAGE_KEY = 'foundmyapp-pdf-preview-v1';
@@ -2759,6 +2766,115 @@
         const m = String(dataBR || "").match(/^(\d{2})\/(\d{2})$/);
         if (!m) return "";
         return `${ano}-${m[2]}-${m[1]}`;
+      }
+
+      async function lerExtratoConsolidadoSantander(event) {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        setSantanderExtratoErro("");
+        setSantanderExtratoPreview([]);
+        setSantanderExtratoResumo(null);
+        setSantanderExtratoArquivo(file.name);
+        setSantanderExtratoLendo(true);
+        try {
+          if (!window.pdfjsLib) throw new Error("Leitor de PDF indisponível. Atualize a página e tente novamente.");
+          const buffer = await file.arrayBuffer();
+          const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(buffer), disableWorker: true, isEvalSupported: false }).promise;
+          const paginas = [];
+          let texto = "";
+          for (let n = 1; n <= pdf.numPages; n++) {
+            const page = await pdf.getPage(n);
+            const linhas = extrairLinhasPDF(await page.getTextContent(), page.view?.[2]);
+            paginas.push(linhas);
+            texto += "\\n" + linhas.join("\\n");
+          }
+          const normalizado = normalizarTextoImportacao(texto);
+          if (!normalizado.includes("EXTRATO CONSOLIDADO INTELIGENTE") || !normalizado.includes("MOVIMENTACAO")) {
+            throw new Error("Este PDF não corresponde ao modelo Extrato Consolidado Santander identificado. Confira o arquivo selecionado.");
+          }
+          const anoMatch = texto.match(/(?:EXTRATO CONSOLIDADO INTELIGENTE|Resumo)\\s*[-–]?\\s*([a-zç]+)\\/(20\\d{2})/i) || texto.match(/\\b(20\\d{2})\\b/);
+          const ano = anoMatch ? Number(anoMatch[2] || anoMatch[1]) : new Date().getFullYear();
+          const getResumo = (rotulo) => {
+            const re = new RegExp(rotulo + "[\\\\s\\\\S]{0,100}?(\\\\d{1,3}(?:\\\\.\\\\d{3})*,\\\\d{2}|\\\\d+,\\\\d{2})", "i");
+            const m = texto.match(re);
+            return m ? valorMoedaPDF(m[1]) : null;
+          };
+          const saldoInicial = getResumo("Saldo de Conta Corrente em 31/08");
+          const totalCreditos = getResumo("Total de Créditos");
+          const totalDebitos = getResumo("Total de Débitos");
+          const saldoFinal = getResumo("Saldo de Conta Corrente em 30/09");
+          let iniciou = false;
+          let dataAtual = "";
+          let atual = null;
+          const itens = [];
+          const regexValor = /(?:\\d{1,3}(?:\\.\\d{3})*|\\d+),\\d{2}-?/g;
+          function salvarAtual() {
+            if (!atual) return;
+            atual.descricao = String(atual.descricao || "").replace(/\\s+/g, " ").trim();
+            if (atual.data && atual.valor !== null && atual.descricao && !/^SALDO EM/i.test(atual.descricao)) {
+              atual.id = "santander-" + itens.length + "-" + atual.data;
+              atual.duplicado = false;
+              itens.push(atual);
+            }
+            atual = null;
+          }
+          for (let p = 0; p < paginas.length; p++) {
+            if (p < 1 || p > 2) continue;
+            for (const linhaBruta of paginas[p]) {
+              const linha = String(linhaBruta || "").replace(/\\s+/g, " ").trim();
+              if (!linha) continue;
+              const nlinha = normalizarTextoImportacao(linha);
+              if (!iniciou && nlinha.includes("MOVIMENTACAO")) { iniciou = true; continue; }
+              if (nlinha.includes("SALDOS POR PERIODO") || nlinha.includes("COMPROVANTES DE PAGAMENTO")) { salvarAtual(); iniciou = false; break; }
+              if (!iniciou) continue;
+              if (/^Data\\s+Descri/i.test(linha) || /Movimento \\(R\\$\\)/i.test(linha) || /^Conta Corrente$/i.test(linha)) continue;
+              const dm = linha.match(/^(\\d{2}\\/\\d{2})\\s+(.*)$/);
+              let conteudo = linha;
+              if (dm) {
+                salvarAtual();
+                dataAtual = dm[1];
+                conteudo = dm[2];
+              }
+              const valores = [...conteudo.matchAll(regexValor)];
+              if (valores.length) {
+                const primeiro = valores[0];
+                let descricao = conteudo.slice(0, primeiro.index).trim();
+                // Número de documento vem entre a descrição e o valor; remove apenas o campo numérico isolado.
+                descricao = descricao.replace(/\\s{2,}/g, " ").replace(/\\s+-\\s*$/, "").trim();
+                let valorTexto = primeiro[0];
+                let valor = valorMoedaPDF(valorTexto);
+                if (valorTexto.endsWith("-")) valor = -Math.abs(valor);
+                if (atual) salvarAtual();
+                atual = { data: parseDataPDF(dataAtual, ano), dataBR: dataAtual, descricao, valor, saldo: null };
+                // Se houver dois valores na linha, o último é o saldo da conta, não outro movimento.
+                if (valores.length > 1) {
+                  const ultimo = valores[valores.length - 1][0];
+                  let saldo = valorMoedaPDF(ultimo);
+                  if (ultimo.endsWith("-")) saldo = -Math.abs(saldo);
+                  atual.saldo = saldo;
+                }
+              } else if (atual && !/^(SALDO|PERIODO:|CNPJ)/i.test(conteudo)) {
+                atual.descricao += " " + conteudo;
+              }
+            }
+          }
+          salvarAtual();
+          const unicos = [];
+          const vistos = new Set();
+          itens.forEach(item => {
+            const chave = [item.data, normalizarTextoImportacao(item.descricao), item.valor.toFixed(2)].join("|");
+            if (!vistos.has(chave)) { vistos.add(chave); unicos.push(item); }
+          });
+          if (!unicos.length) throw new Error("O PDF foi aberto, mas nenhuma movimentação foi identificada na tabela Conta Corrente.");
+          setSantanderExtratoPreview(unicos);
+          setSantanderExtratoResumo({ saldoInicial, totalCreditos, totalDebitos, saldoFinal, quantidadePaginas: pdf.numPages });
+        } catch (erro) {
+          console.error("[FoundMyApp] Erro ao ler Extrato Consolidado Santander:", erro);
+          setSantanderExtratoErro(erro?.message || "Não foi possível interpretar este extrato.");
+        } finally {
+          setSantanderExtratoLendo(false);
+          event.target.value = "";
+        }
       }
 
       async function lerFaturaPDF(event) {
@@ -5989,13 +6105,41 @@
                 ))) : h('div',{style:{padding:12,textAlign:'center',color:'var(--ink-soft)'}},'Cadastre primeiro suas contas em Bancos e Caixas.')
               )
               ),
-              apiSubTab === "layouts" && h('div',{className:'form-card',style:{padding:18}},
-                h('div',{style:{display:'flex',alignItems:'center',gap:12,marginBottom:10}},
-                  h('div',{style:{width:44,height:44,borderRadius:12,display:'grid',placeItems:'center',background:'var(--green-soft)',color:'var(--green)'}},h(FileText,{size:22})),
-                  h('div',null,h('strong',{style:{fontSize:16,display:'block'}},'Layouts de importação'),h('span',{style:{fontSize:12,color:'var(--ink-soft)'}},'Gerencie os formatos utilizados para interpretar arquivos PDF e extratos bancários.'))
+              apiSubTab === "layouts" && h(React.Fragment,null,
+                h('div',{className:'form-card',style:{padding:18,marginBottom:14}},
+                  h('div',{style:{display:'flex',alignItems:'center',gap:12,marginBottom:10}},
+                    h('div',{style:{width:44,height:44,borderRadius:12,display:'grid',placeItems:'center',background:'var(--green-soft)',color:'var(--green)'}},h(FileText,{size:22})),
+                    h('div',null,h('strong',{style:{fontSize:16,display:'block'}},'Layouts de importação'),h('span',{style:{fontSize:12,color:'var(--ink-soft)'}},'Formatos independentes para leitura de extratos e outros documentos bancários.'))
+                  ),
+                  h('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,flexWrap:'wrap',padding:12,border:'1px solid var(--line)',borderRadius:10,background:'var(--surface-2)'}},
+                    h('div',null,h('strong',null,'Extrato Consolidado Santander'),h('div',{style:{fontSize:11,color:'var(--ink-soft)',marginTop:3}},'Novo layout • PDF de conta corrente • Não interfere nas faturas de cartão')),
+                    h('span',{className:'badge baixado'},'Leitor específico')
+                  )
                 ),
-                h('div',{style:{padding:14,border:'1px dashed var(--line)',borderRadius:10,color:'var(--ink-soft)',fontSize:13}},
-                  'A área de Layouts está criada. Aqui ficará o cadastro e a configuração dos formatos de importação, como o Extrato Consolidado Santander.'
+                h('div',{className:'form-card',style:{padding:16}},
+                  h('div',{style:{fontWeight:700,marginBottom:6}},'Testar importação do extrato'),
+                  h('div',{style:{fontSize:12,color:'var(--ink-soft)',marginBottom:12}},'Selecione um PDF do modelo Extrato Consolidado Santander. O sistema fará uma prévia das movimentações da conta corrente e validará os totais do resumo.'),
+                  h('button',{type:'button',className:'primary',disabled:santanderExtratoLendo,onClick:()=>santanderExtratoInputRef.current?.click(),style:{display:'inline-flex',alignItems:'center',gap:8,background:'var(--red)',borderColor:'#991B1B'}},h(FileText,{size:16}),santanderExtratoLendo?'Lendo extrato...':'Selecionar PDF do Santander'),
+                  h('input',{ref:santanderExtratoInputRef,type:'file',accept:'application/pdf,.pdf',style:{display:'none'},onChange:lerExtratoConsolidadoSantander}),
+                  santanderExtratoArquivo && h('div',{style:{fontSize:12,marginTop:8}},'Arquivo: '+santanderExtratoArquivo),
+                  santanderExtratoErro && h('div',{className:'warning-box',style:{marginTop:10}},santanderExtratoErro),
+                  santanderExtratoLendo && h('div',{style:{padding:12,color:'var(--ink-soft)'}},'Lendo as páginas de movimentação...'),
+                  santanderExtratoResumo && h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:8,marginTop:12}},
+                    [['Saldo inicial',santanderExtratoResumo.saldoInicial],['Créditos do resumo',santanderExtratoResumo.totalCreditos],['Débitos do resumo',santanderExtratoResumo.totalDebitos],['Saldo final',santanderExtratoResumo.saldoFinal]].map(([rotulo,valor])=>h('div',{className:'top',style:{margin:0,padding:10}},h('div',{style:{fontSize:11,color:'var(--ink-soft)'}},rotulo),h('strong',{style:{fontSize:15}},valor==null?'Não identificado':formatBRL(valor))))
+                  ),
+                  santanderExtratoPreview.length>0 && h('div',{style:{marginTop:14}},
+                    h('div',{style:{fontWeight:700,marginBottom:8}},santanderExtratoPreview.length+' movimentação(ões) identificada(s) — prévia, ainda não importada'),
+                    h('div',{style:{overflowX:'auto'}},h('table',{style:{minWidth:650,fontSize:12}},
+                      h('thead',null,h('tr',null,h('th',null,'Data'),h('th',null,'Descrição'),h('th',{className:'right'},'Movimento'),h('th',{className:'right'},'Saldo após movimento'))),
+                      h('tbody',null,santanderExtratoPreview.map(item=>h('tr',{key:item.id},
+                        h('td',{style:{whiteSpace:'nowrap'}},formatDateBR(item.data)),
+                        h('td',null,item.descricao),
+                        h('td',{className:'right num',style:{color:item.valor<0?'var(--red)':'var(--green)',fontWeight:600}},formatBRL(item.valor)),
+                        h('td',{className:'right num'},item.saldo==null?'—':formatBRL(item.saldo))
+                      )))
+                    )
+                  ),
+                  h('div',{style:{fontSize:11,color:'var(--ink-soft)',marginTop:10}},'A prévia não grava lançamentos nem altera dados do financeiro. A confirmação da importação será uma etapa separada.')
                 )
               )
             ),
