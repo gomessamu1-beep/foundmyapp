@@ -6174,13 +6174,13 @@
                 h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap',marginBottom:14}},
                   h('div',{style:{display:'flex',alignItems:'center',gap:12}},
                     h('div',{style:{width:44,height:44,borderRadius:12,display:'grid',placeItems:'center',background:'var(--green-soft)',color:'var(--green)'}},h(FileText,{size:22})),
-                    h('div',null,h('strong',{style:{fontSize:16,display:'block'}},'Layouts de importação'),h('span',{style:{fontSize:12,color:'var(--ink-soft)'}},'Configure o banco, as páginas e o destino de cada campo extraído do PDF.'))
+                    h('div',null,h('strong',{style:{fontSize:16,display:'block'}},'Layouts de importação'),h('span',{style:{fontSize:12,color:'var(--ink-soft)'}},'Configure o banco e o destino de cada campo extraído do PDF. As páginas são identificadas automaticamente.'))
                   ),
                   h('button',{type:'button',className:'primary',onClick:novoLayoutExtrato},h(Plus,{size:16})," Novo layout")
                 ),
                 layoutsExtratoCarregando && h('div',{className:'warning-box'},"Carregando layouts..."),
                 layoutsExtrato.length>0 && h('div',{className:'list-vertical',style:{marginBottom:16}},layoutsExtrato.map(l=>h('div',{key:l.id,className:'list-item'},
-                  h('div',{className:'list-item-main'},h('strong',null,l.banco+" — "+l.nome),h('div',{style:{fontSize:11,color:'var(--ink-soft)'}},(l.configuracao?.paginas||[2,3]).join(", ")+" • páginas do PDF")),
+                  h('div',{className:'list-item-main'},h('strong',null,l.banco+" — "+l.nome),h('div',{style:{fontSize:11,color:'var(--ink-soft)'}},"Detecção automática das páginas com movimentações")),
                   h('button',{type:'button',className:'action-btn',onClick:()=>editarLayoutExtrato(l)},h(Pencil,{size:14})," Configurar")
                 ))),
                 layoutExtratoForm && h('div',{style:{border:'1px solid var(--line)',borderRadius:12,padding:14,marginTop:12}},
