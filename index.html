@@ -1648,6 +1648,25 @@
       async function handleLogout() { await supabaseClient.auth.signOut(); }
 
       function toggleDiaFechado(dataStr, e) { if (e) e.stopPropagation(); const jaFechado = !!diasFechados[dataStr]; if (jaFechado && !window.confirm(`Deseja reabrir o dia ${formatDateBR(dataStr)}?`)) return; updateDiasFechados(prev => ({ ...prev, [dataStr]: !prev[dataStr] })); }
+      function alterarFechamentoMesCalendario(abrir) {
+        const partes = String(concilCalMes || currentMonth()).split("-");
+        const ano = Number(partes[0]), mes = Number(partes[1]);
+        if (!ano || !mes || mes < 1 || mes > 12) return alert("Selecione um mês válido no calendário.");
+        const ultimoDia = new Date(ano, mes, 0).getDate();
+        const acao = abrir ? "reabrir" : "fechar";
+        const rotulo = formatMonthLabel(concilCalMes || currentMonth());
+        if (!window.confirm("Deseja " + acao + " todos os dias de " + rotulo + "?")) return;
+        updateDiasFechados(prev => {
+          const next = { ...(prev || {}) };
+          for (let dia = 1; dia <= ultimoDia; dia++) {
+            const data = String(ano).padStart(4, "0") + "-" + String(mes).padStart(2, "0") + "-" + String(dia).padStart(2, "0");
+            if (abrir) delete next[data];
+            else next[data] = true;
+          }
+          return next;
+        });
+        alert(abrir ? "Todos os dias do mês foram reabertos." : "Todos os dias do mês foram fechados.");
+      }
       function toggleMesFechado(compStr, e) { if (e) e.stopPropagation(); const jaFechado = !!mesesFechados[compStr]; if (jaFechado && !window.confirm(`Deseja reabrir o mês ${formatMonthLabel(compStr)}?`)) return; updateMesesFechados(prev => ({ ...prev, [compStr]: !prev[compStr] })); }
       
       function openFecharFaturaModal(comp) {
@@ -7054,6 +7073,8 @@
                 h('div', { style: { display: 'flex', gap: 8, alignItems: 'center' }, onClick: e => e.stopPropagation() }, 
                   h('span', { style: { fontSize: 13, color: 'var(--ink-soft)' } }, `Mês:`), 
                   h('input', { type: 'month', value: concilCalMes, onChange: e => setConcilCalMes(e.target.value), style: { width: 140 } }), 
+                  h('button', { type: 'button', className: 'action-btn', onClick: () => alterarFechamentoMesCalendario(true), title: 'Reabrir todos os dias do mês' }, h(Unlock, { size: 14 }), " Abrir mês todo"),
+                  h('button', { type: 'button', className: 'action-btn', onClick: () => alterarFechamentoMesCalendario(false), title: 'Fechar todos os dias do mês' }, h(Lock, { size: 14 }), " Fechar mês todo"),
                   h('button', { type: 'button', className: 'action-btn', onClick: exportToPDF, title: 'Imprimir Calendário' }, h(Printer, { size: 14 }), " Imprimir")
                 )
               ),
