@@ -6781,7 +6781,12 @@
           screen === "conciliacao" && h('div', { className: 'form-card' },
             h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 } },
               h('div', { style: { fontSize: 18, fontWeight: 'bold' } }, 'Conciliação Bancária'),
-              h('button', { type: 'button', className: 'primary', onClick: () => { setLrTipo('despesa'); setLrDescricao(''); setLrObservacao(''); setLrData(currentDate()); setLrValor(''); setLrContaOrigem(concilContaId || ''); setLrContaDestino(''); setLrCategoriaId(''); setLrSubcategoriaId(''); setLrIsTransferencia(false); setLrError(''); setLrModalOpen(true); } }, h(Plus), ' Novo Lançamento')
+              h('div', { style:{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'} },
+                h('label', { className:'primary', style:{display:'inline-flex',alignItems:'center',gap:7,padding:'9px 13px',borderRadius:7,cursor:'pointer',whiteSpace:'nowrap'} }, '📄 Importar extrato Santander',
+                  h('input', { type:'file', accept:'application/pdf,.pdf', style:{display:'none'}, onChange:lerExtratoConsolidadoSantander })
+                ),
+                h('button', { type: 'button', className: 'primary', onClick: () => { setLrTipo('despesa'); setLrDescricao(''); setLrObservacao(''); setLrData(currentDate()); setLrValor(''); setLrContaOrigem(concilContaId || ''); setLrContaDestino(''); setLrCategoriaId(''); setLrSubcategoriaId(''); setLrIsTransferencia(false); setLrError(''); setLrModalOpen(true); } }, h(Plus), ' Novo Lançamento')
+              )
             ),
             h('div', { role: 'tablist', 'aria-label': 'Abas da Conciliação Bancária', style: { display: 'flex', gap: 6, overflowX: 'auto', borderBottom: '1px solid var(--line)', marginBottom: 16, paddingBottom: 7, WebkitOverflowScrolling: 'touch' } },
               [['resumo', 'Resumo'], ['calendario', 'Calendário'], ['movimentacoes', 'Movimentações do Sistema'], ['cruzamento', 'Cruzamento de Extratos'], ['saldoPluggy', 'Saldo bancário — Pluggy']].map(([id, label]) => h('button', { key: id, type: 'button', role: 'tab', 'aria-selected': concilTab === id, className: concilTab === id ? 'primary' : 'action-btn', style: { whiteSpace: 'nowrap', borderRadius: 7, padding: '9px 13px', borderBottom: concilTab === id ? '3px solid var(--green)' : '3px solid transparent' }, onClick: () => { setConcilTab(id); if (id === 'calendario') setCalendarioExpandido(true); } }, label))
@@ -7164,10 +7169,7 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
               ),
               concilTab === 'movimentacoes' && h(React.Fragment, null,
               h('div', { style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap',marginBottom:12} },
-                h('div',{style:{fontSize:16,fontWeight:'bold'}}, "Movimentação Detalhada do Período Filtrado"),
-                h('label',{className:'primary',style:{display:'inline-flex',alignItems:'center',gap:8,padding:'9px 13px',borderRadius:7,cursor:'pointer'}}, '📄 Importar extrato',
-                  h('input',{type:'file',accept:'application/pdf,.pdf',style:{display:'none'},onChange:lerExtratoConsolidadoSantander})
-                )
+                h('div',{style:{fontSize:16,fontWeight:'bold'}}, "Movimentação Detalhada do Período Filtrado")
               ),
               h('div',{style:{fontSize:12,color:'var(--ink-soft)',marginBottom:12}}, "Layout: Extrato Consolidado Santander. Leitura das páginas 2 e 3; página 4 ignorada para evitar duplicidades. A prévia não grava nem altera lançamentos."),
               extratoSantanderLendo && h('div',{className:'warning-box',style:{marginBottom:12}}, "Lendo PDF do Santander…"),
