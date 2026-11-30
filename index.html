@@ -2962,18 +2962,16 @@
               const saldoItens=itens.filter(x=>x.x>=490).map(x=>x.str).filter(s=>regexMoeda.test(s));
               const descricaoLinha=descricaoItens.join(" ").replace(/\s+/g," ").trim();
               const documentoLinha=documentoItens.join(" ").trim();
-              if(descricaoLinha&&pendente) pendente.descricao=(pendente.descricao+" "+descricaoLinha).replace(/\s+/g," ").trim();
-
               if(movimentoItens.length){
-                // Cada valor na coluna Movimento representa uma operação, mesmo quando
-                // a linha não contém saldo. O saldo é opcional e não condiciona a leitura.
+                // Ao encontrar outro valor na coluna Movimento, fecha a operação anterior
+                // antes de iniciar a nova, preservando as descrições de continuação.
                 if(pendente) concluir();
-                const descricaoAtual=descricaoLinha;
                 const movimento=converter(movimentoItens[movimentoItens.length-1]);
                 const saldo=saldoItens.length?converter(saldoItens[saldoItens.length-1]):NaN;
-                pendente={data:dataAtual,descricao:descricaoAtual,documento:documentoLinha,movimento,saldo};
-              } else if(pendente&&documentoLinha&&!pendente.documento) {
-                pendente.documento=documentoLinha;
+                pendente={data:dataAtual,descricao:descricaoLinha,documento:documentoLinha,movimento,saldo};
+              } else if(pendente) {
+                if(descricaoLinha) pendente.descricao=(pendente.descricao+" "+descricaoLinha).replace(/\s+/g," ").trim();
+                if(documentoLinha&&!pendente.documento) pendente.documento=documentoLinha;
               }
             }
             concluir();
