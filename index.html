@@ -316,9 +316,12 @@
       const [layoutsExtrato, setLayoutsExtrato] = useState([]);
       const [layoutExtratoSelecionado, setLayoutExtratoSelecionado] = useState("");
       const [layoutExtratoEdit, setLayoutExtratoEdit] = useState(null);
-      const [layoutExtratoForm, setLayoutExtratoForm] = useState({banco:"",nome:"",parser_key:"santander_extrato_consolidado_v1",paginas:"2,3",ignorar_paginas:"4",mapa:{data:"data",descricao:"descricao",documento:"documento",movimento:"movimento",saldo:"saldo"}});
+      const [layoutExtratoForm, setLayoutExtratoForm] = useState(null);
       const [layoutsExtratoCarregando, setLayoutsExtratoCarregando] = useState(false);
       const [layoutExtratoSalvando, setLayoutExtratoSalvando] = useState(false);
+      useEffect(() => {
+        if (session?.user?.id && screen === "conciliacao" && concilTab === "movimentacoes") carregarLayoutsExtrato();
+      }, [session?.user?.id, screen, concilTab]);
       const [concilEditModal, setConcilEditModal] = useState({ open: false, item: null });
       const [pluggySistemaSelecionados, setPluggySistemaSelecionados] = useState([]);
       const [pluggyBancoSelecionados, setPluggyBancoSelecionados] = useState([]);
