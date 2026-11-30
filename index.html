@@ -2944,7 +2944,7 @@
             const concluir=()=>{adicionarRegistro(pendente);pendente=null;};
             for(let i=inicio+1;i<linhas.length;i++){
               const linha=linhas[i],texto=linha.texto;
-              if(/saldos por per[ií]odo|comprovantes de pagamento|transfer[eê]ncias entre contas|cr[eé]ditos contratados/i.test(texto)) break;
+              if(/saldos por per[ií]odo|comprovantes de pagamento|transfer[eê]ncias entre contas|cr[eé]ditos contratados|extrato_pf_a4_inteligente|balp_/i.test(texto)) break;
               const itens=linha.itens;
               const itemData=itens.find(x=>x.x<60&&/^\d{2}\/\d{2}$/.test(x.str));
               if(itemData) {
