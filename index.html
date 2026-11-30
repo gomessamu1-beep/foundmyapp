@@ -2954,7 +2954,8 @@
                 dentroTabela=true;
               }
               if(!dentroTabela) continue;
-              if(/saldo em 31\/\d{2}|saldo em 30\/\d{2}/i.test(texto)) continue;
+              if(/saldo em 30\/\d{2}/i.test(texto)) break;
+              if(/saldo em 31\/\d{2}/i.test(texto)) continue;
 
               const descricaoItens=itens.filter(x=>x.x>=55&&x.x<290).map(x=>x.str).filter(s=>!/^data$|^descri[cç][aã]o$/i.test(s));
               const documentoItens=itens.filter(x=>x.x>=290&&x.x<400).map(x=>x.str).filter(s=>s!=="-"&&!/^n[ºo]$|^documento$/i.test(s));
