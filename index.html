@@ -2909,11 +2909,20 @@
           // nunca é usada para montar a data das movimentações.
           const textoCompleto=todasLinhas.join("\n");
           const meses={janeiro:"01",fevereiro:"02",marco:"03","março":"03",abril:"04",maio:"05",junho:"06",julho:"07",agosto:"08",setembro:"09",outubro:"10",novembro:"11",dezembro:"12"};
-          const referencia=textoCompleto.match(/\b(janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s*[/ de-]+\s*(20\d{2})\b/i);
-          if(!referencia) throw new Error("Não consegui identificar o mês e o ano no cabeçalho do extrato. Nenhuma data foi substituída pela competência selecionada.");
-          const chaveMes=normalizarTextoImportacao(referencia[1]).replace(/[^a-z]/g,"");
-          const mesExtrato=meses[chaveMes]||meses[referencia[1].toLowerCase()];
-          const anoExtrato=Number(referencia[2]);
+          // O Santander imprime a referência como "setembro/2026" no cabeçalho
+          // (às vezes com quebras de linha entre os elementos extraídos pelo PDF.js).
+          const textoCabecalho=textoCompleto.replace(/[\r\n]+/g," ").replace(/\s+/g," ");
+          const referencia=textoCabecalho.match(/\b(janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s*\/\s*(20\d{2})\b/i)
+            || textoCabecalho.match(/\b(janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+(20\d{2})\b/i)
+            || textoCabecalho.match(/\b(\d{2})\/(\d{2})\/(20\d{2})\b/);
+          if(!referencia) throw new Error("Não consegui localizar a data de referência impressa no PDF (ex.: setembro/2026). A competência da tela não será utilizada como substituta.");
+          let mesExtrato,anoExtrato;
+          if(referencia.length===4 && /^\d{2}$/.test(referencia[1])) { mesExtrato=referencia[2]; anoExtrato=Number(referencia[3]); }
+          else {
+            const chaveMes=normalizarTextoImportacao(referencia[1]).replace(/[^a-z]/g,"");
+            mesExtrato=meses[chaveMes]||meses[referencia[1].toLowerCase()];
+            anoExtrato=Number(referencia[2]);
+          }
           if(!mesExtrato||!anoExtrato) throw new Error("A referência de mês/ano do extrato não é válida.");
 
           const registros=[], chavesRegistros=new Set();
@@ -2939,16 +2948,22 @@
           // da página 4 é complementar e repete operações já exibidas nas páginas 2 e 3.
           paginas.forEach(linhas=>{
             const inicio=linhas.findIndex(l=>/\bdata\b/i.test(l.texto)&&/movimento\s*\(?r\$\)?/i.test(l.texto)&&/descri[cç][aã]o/i.test(l.texto));
-            if(inicio<0) return;
+            // Página de continuação: o Santander pode repetir os títulos das colunas
+            // sem repetir a palavra "Movimentação".
+            const inicioContinuacao=linhas.findIndex(l=>/\bdata\b/i.test(l.texto)&&/movimento\s*\(?r\$\)?/i.test(l.texto));
+            const indiceInicio=inicio>=0?inicio:inicioContinuacao;
+            if(indiceInicio<0) return;
             let dataAtual="",pendente=null, dentroTabela=false;
             const concluir=()=>{adicionarRegistro(pendente);pendente=null;};
-            for(let i=inicio+1;i<linhas.length;i++){
+            for(let i=indiceInicio+1;i<linhas.length;i++){
               const linha=linhas[i],texto=linha.texto;
               if(/saldos por per[ií]odo|comprovantes de pagamento|transfer[eê]ncias entre contas|cr[eé]ditos contratados|extrato_pf_a4_inteligente|balp_/i.test(texto)) break;
               const itens=linha.itens;
-              const itemData=itens.find(x=>x.x<60&&/^\d{2}\/\d{2}$/.test(x.str));
-              if(itemData) {
-                const [dia,mes]=itemData.str.split("/");
+              const dataTexto=texto.match(/^\s*(\d{2})\/(\d{2})(?:\s|$)/);
+              const itemData=itens.find(x=>/^\d{2}\/\d{2}$/.test(x.str));
+              const dataCapturada=dataTexto?dataTexto:itemData?itemData.str.match(/^(\d{2})\/(\d{2})$/):null;
+              if(dataCapturada) {
+                const dia=dataCapturada[1],mes=dataCapturada[2];
                 if(mes!==mesExtrato) continue;
                 dataAtual=anoExtrato+"-"+mesExtrato+"-"+dia;
                 dentroTabela=true;
