@@ -2786,16 +2786,16 @@
             const page = await pdf.getPage(n);
             const linhas = extrairLinhasPDF(await page.getTextContent(), page.view?.[2]);
             paginas.push(linhas);
-            texto += "\\n" + linhas.join("\\n");
+            texto += "\n" + linhas.join("\n");
           }
           const normalizado = normalizarTextoImportacao(texto);
           if (!normalizado.includes("EXTRATO CONSOLIDADO INTELIGENTE") || !normalizado.includes("MOVIMENTACAO")) {
             throw new Error("Este PDF não corresponde ao modelo Extrato Consolidado Santander identificado. Confira o arquivo selecionado.");
           }
-          const anoMatch = texto.match(/(?:EXTRATO CONSOLIDADO INTELIGENTE|Resumo)\\s*[-–]?\\s*([a-zç]+)\\/(20\\d{2})/i) || texto.match(/\\b(20\\d{2})\\b/);
+          const anoMatch = texto.match(/(?:EXTRATO CONSOLIDADO INTELIGENTE|Resumo)\s*[-–]?\s*([a-zç]+)\/(20\d{2})/i) || texto.match(/\b(20\d{2})\b/);
           const ano = anoMatch ? Number(anoMatch[2] || anoMatch[1]) : new Date().getFullYear();
           const getResumo = (rotulo) => {
-            const re = new RegExp(rotulo + "[\\\\s\\\\S]{0,100}?(\\\\d{1,3}(?:\\\\.\\\\d{3})*,\\\\d{2}|\\\\d+,\\\\d{2})", "i");
+            const re = new RegExp(rotulo + "[\\s\\S]{0,100}?(\\d{1,3}(?:\\.\\d{3})*,\\d{2}|\\d+,\\d{2})", "i");
             const m = texto.match(re);
             return m ? valorMoedaPDF(m[1]) : null;
           };
@@ -2807,10 +2807,10 @@
           let dataAtual = "";
           let atual = null;
           const itens = [];
-          const regexValor = /(?:\\d{1,3}(?:\\.\\d{3})*|\\d+),\\d{2}-?/g;
+          const regexValor = /(?:\d{1,3}(?:\.\d{3})*|\d+),\d{2}-?/g;
           function salvarAtual() {
             if (!atual) return;
-            atual.descricao = String(atual.descricao || "").replace(/\\s+/g, " ").trim();
+            atual.descricao = String(atual.descricao || "").replace(/\s+/g, " ").trim();
             if (atual.data && atual.valor !== null && atual.descricao && !/^SALDO EM/i.test(atual.descricao)) {
               atual.id = "santander-" + itens.length + "-" + atual.data;
               atual.duplicado = false;
@@ -2821,14 +2821,14 @@
           for (let p = 0; p < paginas.length; p++) {
             if (p < 1 || p > 2) continue;
             for (const linhaBruta of paginas[p]) {
-              const linha = String(linhaBruta || "").replace(/\\s+/g, " ").trim();
+              const linha = String(linhaBruta || "").replace(/\s+/g, " ").trim();
               if (!linha) continue;
               const nlinha = normalizarTextoImportacao(linha);
               if (!iniciou && nlinha.includes("MOVIMENTACAO")) { iniciou = true; continue; }
-              if (nlinha.includes("SALDOS POR PERIODO") || nlinha.includes("COMPROVANTES DE PAGAMENTO")) { salvarAtual(); iniciou = false; break; }
+              if (nlinha.includes("SALDOS POR PERIODO") || nlinha.includes("COMPROVANTES DE PAGAMENTO")) { salvarAtual(); break; }
               if (!iniciou) continue;
-              if (/^Data\\s+Descri/i.test(linha) || /Movimento \\(R\\$\\)/i.test(linha) || /^Conta Corrente$/i.test(linha)) continue;
-              const dm = linha.match(/^(\\d{2}\\/\\d{2})\\s+(.*)$/);
+              if (/^Data\s+Descri/i.test(linha) || /Movimento \(R\$\)/i.test(linha) || /^Conta Corrente$/i.test(linha)) continue;
+              const dm = linha.match(/^(\d{2}\/\d{2})\s+(.*)$/);
               let conteudo = linha;
               if (dm) {
                 salvarAtual();
@@ -2840,7 +2840,7 @@
                 const primeiro = valores[0];
                 let descricao = conteudo.slice(0, primeiro.index).trim();
                 // Número de documento vem entre a descrição e o valor; remove apenas o campo numérico isolado.
-                descricao = descricao.replace(/\\s{2,}/g, " ").replace(/\\s+-\\s*$/, "").trim();
+                descricao = descricao.replace(/\s{2,}/g, " ").replace(/\s+-\s*$/, "").trim();
                 let valorTexto = primeiro[0];
                 let valor = valorMoedaPDF(valorTexto);
                 if (valorTexto.endsWith("-")) valor = -Math.abs(valor);
