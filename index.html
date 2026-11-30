@@ -2798,7 +2798,7 @@
 
       function novoLayoutExtrato() {
         setLayoutExtratoEdit(null);
-        setLayoutExtratoForm({banco:"Santander",nome:"Extrato Consolidado Santander",parser_key:"santander_extrato_consolidado_v1",paginas:"2,3",ignorar_paginas:"4",mapa:{data:"data",descricao:"descricao",documento:"documento",movimento:"movimento",saldo:"saldo"}});
+        setLayoutExtratoForm({banco:"Santander",nome:"Extrato Consolidado Santander",parser_key:"santander_extrato_consolidado_v1",mapa:{data:"data",descricao:"descricao",documento:"documento",movimento:"movimento",saldo:"saldo"}});
       }
 
       function editarLayoutExtrato(layout) {
@@ -2806,8 +2806,6 @@
         setLayoutExtratoEdit(layout?.id||null);
         setLayoutExtratoForm({
           banco:layout?.banco||"",nome:layout?.nome||"",parser_key:layout?.parser_key||"santander_extrato_consolidado_v1",
-          paginas:Array.isArray(cfg.paginas)?cfg.paginas.join(","):"2,3",
-          ignorar_paginas:Array.isArray(cfg.ignorar_paginas)?cfg.ignorar_paginas.join(","):"4",
           mapa:{data:"data",descricao:"descricao",documento:"documento",movimento:"movimento",saldo:"saldo",...(cfg.mapa||{})}
         });
       }
@@ -2823,7 +2821,7 @@
           const payload={
             user_id:auth.user.id,banco:layoutExtratoForm.banco.trim(),nome:layoutExtratoForm.nome.trim(),
             parser_key:layoutExtratoForm.parser_key,
-            configuracao:{paginas:parseLista(layoutExtratoForm.paginas),ignorar_paginas:parseLista(layoutExtratoForm.ignorar_paginas),mapa:layoutExtratoForm.mapa||{}},
+            configuracao:{mapa:layoutExtratoForm.mapa||{},detectar_paginas_automaticamente:true},
             ativo:true
           };
           let query=supabaseClient.from("layouts_faturas_pdf");
@@ -2849,18 +2847,14 @@
         if(!layout) { setExtratoSantanderErro("Selecione um layout em Cadastros → API → Layouts antes de importar o PDF."); event.target.value=""; return; }
         if(layout.parser_key!=="santander_extrato_consolidado_v1") { setExtratoSantanderErro("Este layout ainda não possui um leitor de PDF implementado."); event.target.value=""; return; }
         const cfg=layout.configuracao||{};
-        const paginas=Array.isArray(cfg.paginas)&&cfg.paginas.length?cfg.paginas:[2,3];
-        const ignorar=new Set(Array.isArray(cfg.ignorar_paginas)?cfg.ignorar_paginas:[]);
         setExtratoSantanderArquivo(file.name); setExtratoSantanderLendo(true);
         try {
           if (!window.pdfjsLib) throw new Error("Leitor de PDF indisponível. Atualize a página e tente novamente.");
           const buffer = await file.arrayBuffer();
           const pdf = await window.pdfjsLib.getDocument({ data:new Uint8Array(buffer), disableWorker:true, isEvalSupported:false }).promise;
           let linhas = [], texto = "";
-          // As movimentações ficam nas páginas 2 e 3; a página 4 repete PIX.
-          for (const numero of paginas) {
-            if(ignorar.has(numero)) continue;
-            if (numero > pdf.numPages) continue;
+          // Analisa todas as páginas; capas e resumos são descartados pelo padrão das movimentações.
+          for (let numero=1; numero<=pdf.numPages; numero++) {
             const page = await pdf.getPage(numero), content = await page.getTextContent(), grupos = [];
             (content.items || []).filter(x => x.str && x.str.trim()).forEach(item => {
               const y = Number(item.transform && item.transform[5] || 0);
@@ -2874,7 +2868,7 @@
             });
           }
           const anoMatch=texto.match(/\b(20\d{2})\b/), ano=anoMatch?Number(anoMatch[1]):new Date().getFullYear();
-          const registros=[];
+          const registros=[], chavesRegistros=new Set();
           linhas.forEach(linha=>{
             const dm=linha.match(/^(\d{2})\/(\d{2})(?:\/(\d{4}))?\s+/);
             if(!dm || /saldo anterior|saldo inicial|saldo final|total de cr[eé]ditos|total de d[eé]bitos/i.test(linha)) return;
@@ -2883,15 +2877,17 @@
             const data=(dm[3]||String(ano))+"-"+dm[2]+"-"+dm[1];
             const pos=linha.lastIndexOf(valores[valores.length-2]);
             const descricao=linha.slice(dm[0].length,pos).trim();
+            if(!descricao) return;
             const converter=v=>{const n=Number(String(v).replace(/\./g,"").replace(",",".").replace(/-/g,""));return /-/.test(v)?-n:n;};
-            const campos={data,descricao,documento:"",movimento:converter(valores[valores.length-2]),saldo:converter(valores[valores.length-1])};
-            const mapa=cfg.mapa||{};
-            const registro={};
+            const movimento=converter(valores[valores.length-2]), saldo=converter(valores[valores.length-1]);
+            const chave=[data,normalizarTextoImportacao(descricao),movimento,saldo].join("|");
+            if(chavesRegistros.has(chave)) return;
+            chavesRegistros.add(chave);
+            const campos={data,descricao,documento:"",movimento,saldo}, mapa=cfg.mapa||{}, registro={};
             Object.entries(campos).forEach(([origem,valor])=>{const destino=mapa[origem]||origem;if(destino!=="ignorar")registro[destino]=valor;});
-            // Mantém os nomes padronizados exigidos pela prévia, mesmo que um campo tenha sido marcado para ignorar.
             registros.push({data:registro.data??"",descricao:registro.descricao??"",documento:registro.documento??"",movimento:registro.movimento??null,saldo:registro.saldo??null});
           });
-          if(!registros.length) throw new Error("Não encontrei movimentações nas páginas configuradas ("+paginas.join(", ")+"). Confira o PDF e o layout selecionado.");
+          if(!registros.length) throw new Error("Não encontrei movimentações em nenhuma página deste PDF. Confira se o arquivo corresponde ao layout selecionado.");
           setExtratoSantanderPreview(registros.map((r,i)=>({...r,id:`extrato-${Date.now()}-${i}`,categoriaId:"",subcategoriaId:"",lancado:false}))); 
           setExtratoSantanderModalOpen(true);
           const resumo={};
@@ -6192,8 +6188,6 @@
                   h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:10}},
                     h('div',{className:'field'},h('label',null,'Banco / instituição'),h('input',{value:layoutExtratoForm.banco,onChange:e=>setLayoutExtratoForm(v=>({...v,banco:e.target.value})),placeholder:'Ex.: Santander'})),
                     h('div',{className:'field'},h('label',null,'Nome do layout'),h('input',{value:layoutExtratoForm.nome,onChange:e=>setLayoutExtratoForm(v=>({...v,nome:e.target.value})),placeholder:'Ex.: Extrato Consolidado Santander'})),
-                    h('div',{className:'field'},h('label',null,'Páginas com movimentações'),h('input',{value:layoutExtratoForm.paginas,onChange:e=>setLayoutExtratoForm(v=>({...v,paginas:e.target.value})),placeholder:'2,3'})),
-                    h('div',{className:'field'},h('label',null,'Páginas a ignorar'),h('input',{value:layoutExtratoForm.ignorar_paginas,onChange:e=>setLayoutExtratoForm(v=>({...v,ignorar_paginas:e.target.value})),placeholder:'4'}))
                   ),
                   h('div',{style:{fontWeight:700,fontSize:13,margin:'14px 0 8px'}},'Mapeamento dos campos — para onde vai cada informação'),
                   h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:10}},
@@ -7327,7 +7321,7 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
                   h('label',{style:{display:'inline-flex',alignItems:'center',justifyContent:'center',gap:10,padding:'11px 18px',minHeight:42,borderRadius:10,border:'1px solid var(--green)',background:'var(--green)',color:'#fff',fontWeight:700,fontSize:14,cursor:layoutExtratoSelecionado?'pointer':'not-allowed',opacity:layoutExtratoSelecionado?1:.55,whiteSpace:'nowrap',boxShadow:'0 3px 9px rgba(36,67,40,.20)'}},h(FileText,{size:18}), ' Importar extrato PDF',h('input',{type:'file',accept:'application/pdf,.pdf',disabled:!layoutExtratoSelecionado,style:{display:'none'},onChange:lerExtratoConsolidadoSantander}))
                 )
               ),
-              h('div',{style:{fontSize:12,color:'var(--ink-soft)',marginBottom:12}}, "A leitura considera as páginas 2 e 3; página 4 ignorada para evitar duplicidades. A prévia não grava nem altera lançamentos."),
+              h('div',{style:{fontSize:12,color:'var(--ink-soft)',marginBottom:12}}, "O sistema analisa automaticamente todas as páginas, identifica as movimentações e elimina repetições. A prévia abre assim que a leitura termina e não grava nem altera lançamentos."),
               extratoSantanderLendo && h('div',{className:'warning-box',style:{marginBottom:12}}, "Lendo PDF do Santander…"),
               extratoSantanderPreview.length>0 && !extratoSantanderModalOpen && h('button',{type:'button',className:'action-btn',style:{marginBottom:12},onClick:()=>setExtratoSantanderModalOpen(true)},'Abrir prévia do extrato (' + extratoSantanderPreview.length + ')'),
               extratoSantanderErro && h('div',{className:'warning-box',style:{marginBottom:12}}, extratoSantanderErro),
