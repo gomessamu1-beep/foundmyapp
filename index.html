@@ -2784,7 +2784,17 @@
           let texto = "";
           for (let n = 1; n <= pdf.numPages; n++) {
             const page = await pdf.getPage(n);
-            const linhas = extrairLinhasPDF(await page.getTextContent(), page.view?.[2]);
+            const conteudoPagina = await page.getTextContent();
+            // Extrato bancário usa tabela de largura total; não separar em duas colunas como nas faturas.
+            const gruposY = [];
+            (conteudoPagina.items || []).filter(item => item && typeof item.str === "string" && item.str.trim()).forEach(item => {
+              const x = Number(item.transform?.[4] || 0);
+              const y = Number(item.transform?.[5] || 0);
+              let grupo = gruposY.find(g => Math.abs(g.y - y) <= 2.5);
+              if (!grupo) { grupo = { y, itens: [] }; gruposY.push(grupo); }
+              grupo.itens.push({ x, str: item.str.trim() });
+            });
+            const linhas = gruposY.sort((a,b) => b.y - a.y).map(g => g.itens.sort((a,b) => a.x - b.x).map(i => i.str).join(" ").replace(/\\s+/g, " ").trim()).filter(Boolean);
             paginas.push(linhas);
             texto += "\n" + linhas.join("\n");
           }
