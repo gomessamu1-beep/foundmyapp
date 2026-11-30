@@ -1656,16 +1656,19 @@
         const acao = abrir ? "reabrir" : "fechar";
         const rotulo = formatMonthLabel(concilCalMes || currentMonth());
         if (!window.confirm("Deseja " + acao + " todos os dias de " + rotulo + "?")) return;
-        updateDiasFechados(prev => {
-          const next = { ...(prev || {}) };
-          for (let dia = 1; dia <= ultimoDia; dia++) {
-            const data = String(ano).padStart(4, "0") + "-" + String(mes).padStart(2, "0") + "-" + String(dia).padStart(2, "0");
-            if (abrir) delete next[data];
-            else next[data] = true;
-          }
-          return next;
-        });
-        alert(abrir ? "Todos os dias do mês foram reabertos." : "Todos os dias do mês foram fechados.");
+        const novosDiasFechados = { ...(diasFechados || {}) };
+        for (let dia = 1; dia <= ultimoDia; dia++) {
+          const data = String(ano).padStart(4, "0") + "-" + String(mes).padStart(2, "0") + "-" + String(dia).padStart(2, "0");
+          if (abrir) delete novosDiasFechados[data];
+          else novosDiasFechados[data] = true;
+        }
+        const novosMesesFechados = { ...(mesesFechados || {}) };
+        if (abrir) delete novosMesesFechados[concilCalMes || currentMonth()];
+        else novosMesesFechados[concilCalMes || currentMonth()] = true;
+        setDiasFechados(novosDiasFechados);
+        setMesesFechados(novosMesesFechados);
+        saveDataToSupabase(purchases, contasPagar, contasReceber, cartoes, contasBancarias, categorias, deparaList, faturasFechadas, faturasBaixadas, novosDiasFechados, novosMesesFechados);
+        alert(abrir ? "Todos os dias e o bloqueio mensal foram reabertos." : "Todos os dias e o mês foram fechados.");
       }
       function toggleMesFechado(compStr, e) { if (e) e.stopPropagation(); const jaFechado = !!mesesFechados[compStr]; if (jaFechado && !window.confirm(`Deseja reabrir o mês ${formatMonthLabel(compStr)}?`)) return; updateMesesFechados(prev => ({ ...prev, [compStr]: !prev[compStr] })); }
       
