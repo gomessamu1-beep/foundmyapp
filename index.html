@@ -2921,7 +2921,7 @@
             registros.push({data:registro.data??"",descricao:registro.descricao??"",documento:registro.documento??"",movimento:registro.movimento??null,saldo:registro.saldo??null});
           });
           if(!registros.length) throw new Error("Não encontrei movimentações em nenhuma página deste PDF. Confira se o arquivo corresponde ao layout selecionado.");
-          setExtratoSantanderPreview(registros.map((r,i)=>({...r,id:`extrato-${Date.now()}-${i}`,categoriaId:"",subcategoriaId:"",lancado:false}))); 
+          setExtratoSantanderPreview(registros.map((r,i)=>({...r,id:`extrato-${Date.now()}-${i}`,categoriaId:"",subcategoriaId:"",lancado:extratoItemJaLancado(r)}))); 
           setExtratoSantanderModalOpen(true);
           const resumo={};
           [["saldoInicial",/saldo inicial|saldo anterior/i],["creditos",/total de cr[eé]ditos|cr[eé]ditos/i],["debitos",/total de d[eé]bitos|d[eé]bitos/i],["saldoFinal",/saldo final/i]].forEach(([k,rx])=>{
@@ -2941,9 +2941,30 @@
         }));
       }
 
+      function extratoItemJaLancado(item) {
+        if (!item) return false;
+        const data = String(item.data || "").slice(0,10);
+        const valor = Math.abs(Number(item.movimento || 0));
+        const descricao = normalizarTextoImportacao(item.descricao || "");
+        const lista = Number(item.movimento) < 0 ? (contasPagar || []) : (contasReceber || []);
+        return lista.some(l => {
+          const dataLancamento = String(l.dataCompra || l.data || l.dataBaixa || "").slice(0,10);
+          const mesmoValor = Math.abs(Number(l.total ?? l.valor ?? 0) - valor) < 0.005;
+          const mesmaDescricao = normalizarTextoImportacao(l.descricao || "") === descricao;
+          const origemExtrato = l.origem === "CONCILIACAO BANCARIA" || String(l.observacao || "").startsWith("Importado do extrato PDF ");
+          const mesmaConta = !l.bancoBaixaId || String(l.bancoBaixaId) === String(concilContaId);
+          return origemExtrato && mesmaConta && dataLancamento === data && mesmoValor && mesmaDescricao;
+        });
+      }
+
       function lancarItemExtrato(id) {
         const item = (extratoSantanderPreview || []).find(x => String(x.id) === String(id));
         if (!item || item.lancado) return;
+        if (extratoItemJaLancado(item)) {
+          setExtratoSantanderPreview(prev => prev.map(x => String(x.id) === String(id) ? {...x,lancado:true} : x));
+          setExtratoSantanderErro("Esta movimentação já foi lançada anteriormente. O sistema bloqueou a duplicidade.");
+          return;
+        }
         if (!concilContaId) return setExtratoSantanderErro("Selecione a conta bancária da conciliação antes de lançar as movimentações.");
         const categoria = getCategoria(item.categoriaId);
         if (!categoria?.id) return setExtratoSantanderErro("Selecione a categoria deste lançamento.");
@@ -7380,13 +7401,14 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
                       h('tbody',null,extratoSantanderPreview.map(item=>{
                         const cat=getCategoria(item.categoriaId);
                         const subs=cat?.subcategorias||[];
-                        return h('tr',{key:item.id,style:{opacity:item.lancado?.65:1}},
+                        const itemJaLancado = item.lancado || extratoItemJaLancado(item);
+                        return h('tr',{key:item.id,style:{opacity:itemJaLancado?.65:1}},
                           h('td',null,item.data?formatDateBR(item.data):'—'),
                           h('td',null,item.descricao||'—'),
                           h('td',{className:'right num'},item.movimento==null?'—':showMoney(Math.abs(Number(item.movimento)))),
-                          h('td',null,h('select',{value:item.categoriaId||'',disabled:item.lancado,style:{minWidth:150},onChange:e=>atualizarItemExtrato(item.id,'categoriaId',e.target.value)},h('option',{value:''},'Selecione'),(categorias||[]).map(c=>h('option',{key:c.id,value:c.id},c.nome)))),
-                          h('td',null,h('select',{value:item.subcategoriaId||'',disabled:item.lancado||!cat,style:{minWidth:150},onChange:e=>atualizarItemExtrato(item.id,'subcategoriaId',e.target.value)},h('option',{value:''},cat?.isTransferencia?'Não se aplica':'Selecione'),subs.map(sub=>h('option',{key:sub.id,value:sub.id},sub.nome)))),
-                          h('td',null,item.lancado?h('span',{style:{color:'#15803D',fontWeight:700}},'Lançado'):h('button',{type:'button',className:'primary',onClick:()=>lancarItemExtrato(item.id)},'Lançar'))
+                          h('td',null,h('select',{value:item.categoriaId||'',disabled:itemJaLancado,style:{minWidth:150},onChange:e=>atualizarItemExtrato(item.id,'categoriaId',e.target.value)},h('option',{value:''},'Selecione'),(categorias||[]).map(c=>h('option',{key:c.id,value:c.id},c.nome)))),
+                          h('td',null,h('select',{value:item.subcategoriaId||'',disabled:itemJaLancado||!cat,style:{minWidth:150},onChange:e=>atualizarItemExtrato(item.id,'subcategoriaId',e.target.value)},h('option',{value:''},cat?.isTransferencia?'Não se aplica':'Selecione'),subs.map(sub=>h('option',{key:sub.id,value:sub.id},sub.nome)))),
+                          h('td',null,itemJaLancado?h('span',{style:{color:'#15803D',fontWeight:700}},'Já lançado'):h('button',{type:'button',className:'primary',onClick:()=>lancarItemExtrato(item.id)},'Lançar'))
                         );
                       })),
                       h('tfoot',null,h('tr',null,h('td',{colSpan:6,style:{fontWeight:700,textAlign:'right'}},extratoSantanderPreview.length+' movimentação(ões) identificada(s)')))
