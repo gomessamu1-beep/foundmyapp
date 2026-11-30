@@ -308,9 +308,20 @@
       const [concilTab, setConcilTab] = useState(() => sessionStorage.getItem("fatura-conciltab-v1") || "movimentacoes");
       const [concilCalMes, setConcilCalMes] = useState(currentMonth());
 
-      const [extratoSantanderPreview, setExtratoSantanderPreview] = useState([]);
-      const [extratoSantanderResumo, setExtratoSantanderResumo] = useState(null);
-      const [extratoSantanderArquivo, setExtratoSantanderArquivo] = useState("");
+      const extratoSantanderStorageKey = "foundmyapp-extrato-pdf-v1:" + (session?.user?.id || "local");
+      const extratoSantanderSalvoInicial = (() => {
+        try { return JSON.parse(localStorage.getItem(extratoSantanderStorageKey) || "null") || {}; }
+        catch (_) { return {}; }
+      })();
+      const [extratoSantanderPreview, setExtratoSantanderPreview] = useState(() => Array.isArray(extratoSantanderSalvoInicial.preview) ? extratoSantanderSalvoInicial.preview : []);
+      const [extratoSantanderResumo, setExtratoSantanderResumo] = useState(() => extratoSantanderSalvoInicial.resumo || null);
+      const [extratoSantanderArquivo, setExtratoSantanderArquivo] = useState(() => extratoSantanderSalvoInicial.arquivo || "");
+      useEffect(() => {
+        try {
+          if (extratoSantanderPreview.length) localStorage.setItem(extratoSantanderStorageKey, JSON.stringify({ preview: extratoSantanderPreview, resumo: extratoSantanderResumo, arquivo: extratoSantanderArquivo, salvoEm: new Date().toISOString() }));
+          else localStorage.removeItem(extratoSantanderStorageKey);
+        } catch (e) { console.warn("[FoundMyApp] Não foi possível salvar a prévia do extrato neste dispositivo:", e); }
+      }, [extratoSantanderPreview, extratoSantanderResumo, extratoSantanderArquivo, extratoSantanderStorageKey]);
       const [extratoSantanderErro, setExtratoSantanderErro] = useState("");
       const [extratoSantanderLendo, setExtratoSantanderLendo] = useState(false);
       const [extratoSantanderModalOpen, setExtratoSantanderModalOpen] = useState(false);
@@ -7347,7 +7358,7 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
               ),
               h('div',{style:{fontSize:12,color:'var(--ink-soft)',marginBottom:12}}, "O sistema analisa automaticamente todas as páginas, identifica as movimentações e elimina repetições. A prévia abre assim que a leitura termina e não grava nem altera lançamentos."),
               extratoSantanderLendo && h('div',{className:'warning-box',style:{marginBottom:12}}, "Lendo PDF do Santander…"),
-              extratoSantanderPreview.length>0 && !extratoSantanderModalOpen && h('button',{type:'button',className:'action-btn',style:{marginBottom:12},onClick:()=>setExtratoSantanderModalOpen(true)},'Abrir prévia do extrato (' + extratoSantanderPreview.length + ')'),
+              extratoSantanderPreview.length>0 && !extratoSantanderModalOpen && h('button',{type:'button',className:'action-btn',style:{marginBottom:12,display:'inline-flex',alignItems:'center',gap:8},onClick:()=>{setExtratoSantanderErro("");setExtratoSantanderModalOpen(true);}},h(FileText,{size:16}),' Abrir arquivo importado — '+extratoSantanderArquivo+' ('+extratoSantanderPreview.length+' movimentações)'),
               extratoSantanderErro && h('div',{className:'warning-box',style:{marginBottom:12}}, extratoSantanderErro),
               extratoSantanderModalOpen && extratoSantanderPreview.length>0 && ReactDOM.createPortal(
                 h('div',{className:'pdf-modal-overlay',onClick:()=>setExtratoSantanderModalOpen(false)},
