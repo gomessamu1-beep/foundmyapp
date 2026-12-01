@@ -1348,7 +1348,7 @@
       function getSubcategoria(catId, subId) { const cat = getCategoria(catId); if (!cat || !cat.subcategorias) return null; return cat.subcategorias.find(s => s.id === subId) || null; }
 
       function isFaturaFechada(comp) { return faturasFechadas[comp] ? true : false; }
-      function isDiaFechado(dataStr) { const competencia = String(dataStr || '').slice(0, 7); if (mesesFechados[competencia] === false) return false; return !!diasFechados[dataStr]; }
+      function isDiaFechado(dataStr) { return !!diasFechados[dataStr]; }
       function isMesFechado(compStr) { return mesesFechados[compStr] === false ? false : !!mesesFechados[compStr]; }
 
       const fechadaAtual = isFaturaFechada(month);
