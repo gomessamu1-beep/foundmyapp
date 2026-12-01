@@ -2994,7 +2994,10 @@
           });
 
           if(!registros.length) throw new Error("Não encontrei movimentações no quadro Conta Corrente. O leitor analisou as "+pdf.numPages+" páginas, mas não identificou linhas válidas no layout.");
-          setExtratoSantanderPreview(registros.map((r,i)=>({...r,id:`extrato-${Date.now()}-${i}`,categoriaId:"",subcategoriaId:"",lancado:extratoItemJaLancado(r)})));
+          setExtratoSantanderPreview(registros.map((r,i)=>{
+            const anterior=extratoItemConfiguracaoAnterior(r);
+            return {...r,id:`extrato-${Date.now()}-${i}`,categoriaId:anterior?.categoriaId||"",subcategoriaId:anterior?.subcategoriaId||"",contaDestinoId:anterior?.contaDestinoId||"",lancado:extratoItemJaLancado(r)};
+          }));
           setExtratoSantanderModalOpen(true);
           const resumo={};
           const linhaResumo=todasLinhas.find(x=>/saldo de conta corrente em 31\/\d{2}/i.test(x));
@@ -3019,6 +3022,36 @@
           if (campo === "categoriaId") return { ...item, categoriaId: valor, subcategoriaId: "", contaDestinoId: "" };
           return { ...item, [campo]: valor };
         }));
+      }
+
+      function extratoItemConfiguracaoAnterior(item) {
+        if (!item || !concilContaId) return null;
+        const valor = Math.abs(Number(item.movimento || 0));
+        if (!valor) return null;
+        const normalizarDescricao = texto => normalizarTextoImportacao(String(texto || "")
+          .replace(/^transfer[eê]ncia\\s+(enviada|recebida)\\s*:\\s*/i, ""));
+        const descricao = normalizarDescricao(item.descricao || "");
+        const lista = Number(item.movimento) < 0 ? (contasPagar || []) : (contasReceber || []);
+        const candidatos = lista.filter(l => {
+          const mesmoValor = Math.abs(Math.abs(Number(l.total ?? l.valor ?? 0)) - valor) < 0.005;
+          const mesmaDescricao = normalizarDescricao(l.descricao || "") === descricao;
+          const origemExtrato = l.origem === "CONCILIACAO BANCARIA" || String(l.observacao || "").startsWith("Importado do extrato PDF ");
+          const mesmaConta = String(l.bancoBaixaId || "") === String(concilContaId);
+          return origemExtrato && mesmaConta && mesmoValor && mesmaDescricao && l.categoriaId;
+        }).sort((a,b) => Number(b.criadoEm || 0) - Number(a.criadoEm || 0));
+        const lancamento = candidatos[0];
+        if (!lancamento) return null;
+        let contaDestinoId = "";
+        const categoria = getCategoria(lancamento.categoriaId);
+        if (categoria?.isTransferencia && lancamento.transferenciaId) {
+          const contraparte = [...(contasPagar || []), ...(contasReceber || [])].find(l =>
+            String(l.transferenciaId || "") === String(lancamento.transferenciaId) &&
+            String(l.id) !== String(lancamento.id) &&
+            String(l.bancoBaixaId || "") !== String(concilContaId)
+          );
+          contaDestinoId = contraparte?.bancoBaixaId || "";
+        }
+        return { categoriaId:lancamento.categoriaId, subcategoriaId:lancamento.subcategoriaId || "", contaDestinoId };
       }
 
       function extratoItemJaLancado(item) {
