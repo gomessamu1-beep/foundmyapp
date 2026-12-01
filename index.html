@@ -1498,7 +1498,7 @@
         const normalizarDataCalendario = (valor) => {
           const s = String(valor || "").trim();
           if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-          const partes = s.split("/");
+          const partes = s.split(/[T ]/)[0].split("/");
           if (partes.length === 3 && /^\d{4}$/.test(partes[2])) return partes[2] + "-" + partes[1].padStart(2, "0") + "-" + partes[0].padStart(2, "0");
           if (/^\d{4}-\d{2}$/.test(s)) return s + "-01";
           return "";
@@ -1513,12 +1513,17 @@
         };
         (Array.isArray(contasPagar) ? contasPagar : []).forEach(p => {
           if (!p) return;
-          const status = String(p.status || "").trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-          if (/^(baixad[oa]|pago|quitad[oa]|liquidado|cancelado|estornado)/.test(status)) return;
-          const vencimentoBase = normalizarDataCalendario(p.dataVencimento) || normalizarDataCalendario(p.dataCompra) || normalizarDataCalendario(p.inicio);
+          const status = String(p.status || "Em aberto").trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          if (/baixad|pago|quitad|liquidado|cancelad|estornad/.test(status)) return;
+
+          // A data de vencimento é a referência do calendário; a emissão só é usada como último recurso.
+          const vencimentoBase = normalizarDataCalendario(p.dataVencimento) ||
+            normalizarDataCalendario(p.vencimento) ||
+            normalizarDataCalendario(p.data) ||
+            normalizarDataCalendario(p.dataCompra) ||
+            normalizarDataCalendario(p.inicio);
           if (!vencimentoBase) return;
 
-          // Parcelas já individualizadas: cada registro usa seu próprio vencimento.
           if (p.parcelaIndividual) {
             if (vencimentoBase.slice(0, 7) === pagarCalendarioMes) {
               itens.push({ ...p, dataCalendario: vencimentoBase, index: Number(p.numeroParcelaOriginal || 1), parcelas: Number(p.totalParcelasOriginal || 1), valorParcela: Number(p.valorParcela ?? p.total ?? 0) });
@@ -1534,7 +1539,6 @@
           if (p.canceladoEm && pagarCalendarioMes >= String(p.canceladoEm).slice(0, 7)) return;
           if (Array.isArray(p.mesesExcluidos) && p.mesesExcluidos.includes(pagarCalendarioMes)) return;
 
-          // Conta avulsa: nunca desloca o vencimento por causa do mês de emissão.
           if (!p.recorrente && quantidadeParcelas === 1) {
             if (mesVencimentoBase === pagarCalendarioMes) {
               itens.push({ ...p, dataCalendario: vencimentoBase, index: parcelaInicial, parcelas: 1, valorParcela: Number(p.valorParcela ?? p.total ?? 0) });
@@ -1543,14 +1547,15 @@
           }
 
           if (!p.recorrente && idx >= quantidadeParcelas - parcelaInicial + 1) return;
-          const numeroParcela = p.recorrente ? parcelaInicial + idx : parcelaInicial + idx;
+          const numeroParcela = parcelaInicial + idx;
           const valores = splitInstallments(Number(p.total || 0), quantidadeParcelas);
           const valor = Number(p.recorrente
             ? (p.valorParcela ?? p.total ?? 0)
             : (p.ajustesParcelas?.[String(numeroParcela)]?.valorParcela ?? valores[numeroParcela - 1] ?? p.valorParcela ?? p.total ?? 0));
           const vencimento = idx === 0 ? vencimentoBase : avancarVencimento(vencimentoBase, idx);
           if (vencimento && vencimento.slice(0, 7) === pagarCalendarioMes) {
-            itens.push({ ...p, dataCalendario: vencimento, index: numeroParcela, parcelas: quantidadeParcelas, valorParcela: valor });
+            const ajuste = p.ajustesParcelas?.[String(numeroParcela)] || {};
+            itens.push({ ...p, ...ajuste, dataCalendario: vencimento, index: numeroParcela, parcelas: quantidadeParcelas, valorParcela: valor });
           }
         });
         return itens.sort((a,b) => a.dataCalendario.localeCompare(b.dataCalendario));
