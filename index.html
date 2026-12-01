@@ -7527,7 +7527,7 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
               extratoSantanderErro && h('div',{className:'warning-box',style:{marginBottom:12}}, extratoSantanderErro),
               extratoSantanderModalOpen && extratoSantanderPreview.length>0 && ReactDOM.createPortal(
                 h('div',{className:'pdf-modal-overlay',onClick:()=>setExtratoSantanderModalOpen(false)},
-                  h('div',{className:'pdf-modal-content',onClick:e=>e.stopPropagation(),style:{maxWidth:1100,width:'96vw',maxHeight:'88vh',overflowY:'auto'}},
+                  h('div',{className:'pdf-modal-content',onClick:e=>e.stopPropagation(),style:{maxWidth:1280,width:'98vw',maxHeight:'90vh',overflowY:'auto'}},
                     h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,marginBottom:12}},
                       h('strong',{style:{fontSize:18}},'Prévia do extrato — '+extratoSantanderArquivo),
                       h('button',{type:'button',className:'action-btn',onClick:()=>setExtratoSantanderModalOpen(false)},h(XIcon,{size:16}))
