@@ -242,6 +242,23 @@
       const [contabContaAcrescimoId, setContabContaAcrescimoId] = useState("");
       const [contabContaDescontoId, setContabContaDescontoId] = useState("");
       const [contabDreConfiguracaoAberta, setContabDreConfiguracaoAberta] = useState(false);
+      function chaveAssinaturasContabeis() { return "foundmyapp-contab-assinaturas-" + (session?.user?.id || "default"); }
+      function carregarAssinaturasContabeis() {
+        try { const salvo=localStorage.getItem(chaveAssinaturasContabeis()); if(salvo) setContabAssinaturas({...contabAssinaturas,...JSON.parse(salvo)}); } catch(e) { console.warn("Assinaturas contábeis:",e); }
+      }
+      function salvarAssinaturasContabeis() {
+        if(!contabAssinaturas.responsavelNome.trim() && !contabAssinaturas.contadorNome.trim()) return alert("Informe ao menos o nome do responsável ou do contabilista.");
+        localStorage.setItem(chaveAssinaturasContabeis(),JSON.stringify(contabAssinaturas)); alert("Cadastro de assinaturas salvo neste dispositivo.");
+      }
+      function escaparHtmlAssinatura(v) { return String(v||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+      function gerarPdfBalancete(comAssinaturas) {
+        const tabela=document.getElementById("contab-balancete-tabela"); if(!tabela) return alert("Consulte o Balancete antes de gerar o PDF.");
+        const janela=window.open("","_blank"); if(!janela) return alert("Permita pop-ups para gerar o PDF.");
+        const fmt=d=>d?d.split("-").reverse().join("/"):""; let assinatura="";
+        if(comAssinaturas) assinatura='<section class="assinaturas"><div><hr><b>'+escaparHtmlAssinatura(contabAssinaturas.responsavelNome)+'</b><br>'+escaparHtmlAssinatura(contabAssinaturas.responsavelCargo||"Responsável")+'<br>CPF: '+escaparHtmlAssinatura(contabAssinaturas.responsavelCpf)+'</div><div><hr><b>'+escaparHtmlAssinatura(contabAssinaturas.contadorNome)+'</b><br>Contabilista<br>CPF: '+escaparHtmlAssinatura(contabAssinaturas.contadorCpf)+'<br>CRC: '+escaparHtmlAssinatura(contabAssinaturas.contadorCrc)+'</div></section>';
+        const html='<!doctype html><html><head><meta charset="utf-8"><title>Balancete de Verificação</title><style>@page{size:A4 landscape;margin:12mm}body{font:10px Arial;color:#202a32}header{border-bottom:3px solid #244328;padding-bottom:10px;margin-bottom:14px;display:flex;justify-content:space-between}.marca{color:#54705a;font-weight:bold;letter-spacing:1px}.titulo{font-size:22px;color:#183b27;font-weight:bold;margin:5px 0}.meta{text-align:right;color:#56616a;line-height:1.7}.faixa{background:#edf2ed;padding:8px;margin-bottom:12px;border-left:3px solid #244328}table{width:100%;border-collapse:collapse;font-size:9px}thead{display:table-header-group}tr{break-inside:avoid}th{background:#244328!important;color:white!important;text-align:left;padding:7px;border:1px solid #244328}td{padding:6px;border-bottom:1px solid #dce2dc}td.right{text-align:right}.assinaturas{display:flex;justify-content:space-around;gap:12%;margin:48px 5% 0;break-inside:avoid}.assinaturas>div{width:40%;text-align:center;font-size:10px}.assinaturas hr{border:0;border-top:1px solid #222;margin-bottom:8px}.rodape{margin-top:18px;border-top:1px solid #ccd4cc;padding-top:6px;color:#778078;font-size:8px}</style></head><body><header><div><div class="marca">RELATÓRIOS CONTÁBEIS</div><div class="titulo">Balancete de Verificação</div><div>Demonstrativo de movimentação e saldos por conta contábil</div></div><div class="meta"><b>PERÍODO</b><br>'+fmt(contabConsultaIni)+' a '+fmt(contabConsultaFim)+'<br>Emitido em '+new Date().toLocaleDateString("pt-BR")+'</div></header><div class="faixa">Posição das contas contábeis · Valores expressos em R$</div>'+tabela.outerHTML.replace('id="contab-balancete-tabela"','')+assinatura+'<div class="rodape">Documento gerado pelo módulo de Contabilidade</div><script>window.onload=function(){setTimeout(function(){window.print()},350)};<\/script></body></html>';
+        janela.document.open(); janela.document.write(html); janela.document.close(); setContabPdfModalAberto(false);
+      }
       function contasElegiveisDRE() {
         return contabPlano.filter(c => c.tipo === "ANALITICA" && ["RECEITA","CUSTO","DESPESA","RESULTADO"].includes(String(c.natureza || "").toUpperCase()));
       }
@@ -5967,6 +5984,15 @@
               )
             ),
             contabTab === "parametros" && renderParametrosContabilidadePagar(),
+            contabTab === "assinaturas" && h("div",{className:"form-card",style:{padding:16,border:"1px solid var(--line)"}},[
+              h("h3",{style:{marginTop:0}},"Cadastro de assinaturas do Balancete"),
+              h("p",{style:{fontSize:13,color:"var(--ink-soft)"}},"Cadastre os dados que poderão aparecer no final do PDF. O cadastro fica salvo neste dispositivo."),
+              h("h4",null,"Responsável pela empresa"),
+              h("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:10}},[["responsavelNome","Nome completo"],["responsavelCpf","CPF"],["responsavelCargo","Cargo / função"]].map(([k,l])=>h("div",{className:"field",key:k},h("label",null,l),h("input",{value:contabAssinaturas[k]||"",onChange:e=>setContabAssinaturas(p=>({...p,[k]:e.target.value})),placeholder:l})))),
+              h("h4",{style:{marginTop:20}},"Contabilista"),
+              h("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:10}},[["contadorNome","Nome completo"],["contadorCpf","CPF"],["contadorCrc","Registro CRC"]].map(([k,l])=>h("div",{className:"field",key:k},h("label",null,l),h("input",{value:contabAssinaturas[k]||"",onChange:e=>setContabAssinaturas(p=>({...p,[k]:e.target.value})),placeholder:l})))),
+              h("div",{style:{display:"flex",justifyContent:"flex-end",marginTop:16}},h("button",{type:"button",className:"primary",onClick:salvarAssinaturasContabeis},"Salvar cadastro de assinaturas"))
+            ]),
             contabErro && contabTab !== "parametros" && h('div', { className: 'warning-box', style: { marginBottom: 12 } }, contabErro),
             contabLoading && h('div', { style: { padding: 12, color: 'var(--ink-soft)' } }, "Carregando dados contábeis..."),
             contabTab === "plano" && h(React.Fragment, null,
@@ -6173,6 +6199,11 @@
                 h("div",{className:"sub-nav",style:{marginBottom:0}},["balancete","dre","balanco","razao"].map(tipo=>h("button",{key:tipo,className:contabRelatorioTipo===tipo?"active":"",onClick:()=>setContabRelatorioTipo(tipo)},tipo==="balanco"?"Balanço Patrimonial":tipo.toUpperCase()))),
                 contabRelatorioTipo==="dre" && h("button",{type:"button",className:"action-btn",onClick:abrirConfiguracaoDRE},"⚙ Configurar contas da DRE")
               ),
+              contabPdfModalAberto && h("div",{className:"modal-overlay",style:{zIndex:10100},onMouseDown:e=>{if(e.target===e.currentTarget)setContabPdfModalAberto(false);}},h("div",{className:"modal-content",style:{maxWidth:480}},[
+                h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}},h("h3",{style:{margin:0}},"Gerar PDF do Balancete"),h("button",{type:"button",className:"action-btn",onClick:()=>setContabPdfModalAberto(false)},"✕")),
+                h("p",{style:{fontSize:13,color:"var(--ink-soft)"}},"Deseja incluir as assinaturas cadastradas no final do relatório?"),
+                h("div",{style:{display:"flex",gap:10,justifyContent:"flex-end",flexWrap:"wrap",marginTop:18}},h("button",{type:"button",className:"action-btn",onClick:()=>gerarPdfBalancete(false)},"Não, emitir sem assinaturas"),h("button",{type:"button",className:"primary",onClick:()=>{carregarAssinaturasContabeis();if(!contabAssinaturas.responsavelNome.trim()&&!contabAssinaturas.contadorNome.trim())return alert("Cadastre os nomes em Contabilidade > Assinaturas antes de emitir com assinatura.");gerarPdfBalancete(true);}},"Sim, incluir assinaturas"))
+              ])),
               contabDreConfiguracaoAberta && h("div",{className:"modal-overlay",style:{zIndex:10070},onMouseDown:e=>{if(e.target===e.currentTarget)setContabDreConfiguracaoAberta(false);}},
                 h("div",{className:"modal-content",style:{maxWidth:560}},
                   h("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,marginBottom:8}},
