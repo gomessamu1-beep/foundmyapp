@@ -3016,6 +3016,10 @@
         } finally { setExtratoSantanderLendo(false); event.target.value=""; }
       }
 
+      function categoriaExtratoEhTransferencia(categoria) {
+        return !!categoria && (!!categoria.isTransferencia || /transfer[eê]ncia/i.test(String(categoria.nome || "")));
+      }
+
       function atualizarItemExtrato(id, campo, valor) {
         setExtratoSantanderPreview(prev => prev.map(item => {
           if (String(item.id) !== String(id)) return item;
@@ -3079,11 +3083,12 @@
           return;
         }
         if (!concilContaId) return setExtratoSantanderErro("Selecione a conta bancária da conciliação antes de lançar as movimentações.");
-        const categoria = getCategoria(item.categoriaId);
+        const categoria = (categorias || []).find(c => String(c.id) === String(item.categoriaId));
         if (!categoria?.id) return setExtratoSantanderErro("Selecione a categoria deste lançamento.");
-        const subcategoria = getSubcategoria(item.categoriaId, item.subcategoriaId);
-        if (!subcategoria?.id && !categoria.isTransferencia) return setExtratoSantanderErro("Selecione a subcategoria deste lançamento.");
-        if (categoria.isTransferencia) {
+        const ehTransferencia = categoriaExtratoEhTransferencia(categoria);
+        const subcategoria = getSubcategoria(categoria.id, item.subcategoriaId);
+        if (!subcategoria?.id && !ehTransferencia) return setExtratoSantanderErro("Selecione a subcategoria deste lançamento.");
+        if (ehTransferencia) {
           if (!item.contaDestinoId) return setExtratoSantanderErro("Selecione o banco de destino desta transferência.");
           if (String(item.contaDestinoId) === String(concilContaId)) return setExtratoSantanderErro("O banco de destino deve ser diferente do banco de origem.");
         }
@@ -3092,7 +3097,7 @@
         const data = item.data || currentDate();
         const competencia = String(data).slice(0,7);
         if (isDiaFechado(data) || isMesFechado(competencia)) return setExtratoSantanderErro("O dia ou mês deste lançamento está fechado.");
-        if (categoria.isTransferencia) {
+        if (ehTransferencia) {
           const transferenciaId = uid();
           const descricao = String(item.descricao || "Transferência importada").trim();
           const observacao = "Importado do extrato PDF " + extratoSantanderArquivo;
@@ -7538,7 +7543,8 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
                     h('div',{style:{overflowX:'auto'}},h('table',{style:{minWidth:1080,width:'100%'}},
                       h('thead',null,h('tr',null,h('th',null,'Data'),h('th',null,'Descrição'),h('th',{className:'right'},'Valor'),h('th',null,'Categoria'),h('th',null,'Subcategoria'),h('th',null,'Banco de destino'),h('th',null,'Ação'))),
                       h('tbody',null,extratoSantanderPreview.map(item=>{
-                        const cat=getCategoria(item.categoriaId);
+                        const cat=(categorias||[]).find(c=>String(c.id)===String(item.categoriaId));
+                        const catEhTransferencia=categoriaExtratoEhTransferencia(cat);
                         const subs=cat?.subcategorias||[];
                         const itemJaLancado = item.lancado || extratoItemJaLancado(item);
                         return h('tr',{key:item.id,style:{opacity:itemJaLancado?.65:1}},
@@ -7546,8 +7552,8 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
                           h('td',null,item.descricao||'—'),
                           h('td',{className:'right num'},item.movimento==null?'—':showMoney(Math.abs(Number(item.movimento)))),
                           h('td',null,h('select',{value:item.categoriaId||'',disabled:itemJaLancado,style:{minWidth:150},onChange:e=>atualizarItemExtrato(item.id,'categoriaId',e.target.value)},h('option',{value:''},'Selecione'),(categorias||[]).map(c=>h('option',{key:c.id,value:c.id},c.nome)))),
-                          h('td',null,h('select',{value:item.subcategoriaId||'',disabled:itemJaLancado||!cat||cat.isTransferencia,style:{minWidth:150},onChange:e=>atualizarItemExtrato(item.id,'subcategoriaId',e.target.value)},h('option',{value:''},cat?.isTransferencia?'Não se aplica':'Selecione'),subs.map(sub=>h('option',{key:sub.id,value:sub.id},sub.nome)))),
-                          h('td',null,cat?.isTransferencia?h('select',{value:item.contaDestinoId||'',disabled:itemJaLancado,required:true,style:{minWidth:160},onChange:e=>atualizarItemExtrato(item.id,'contaDestinoId',e.target.value)},h('option',{value:''},'Selecione o destino'),contasBancarias.filter(c=>String(c.id)!==String(concilContaId)).map(c=>h('option',{key:c.id,value:c.id},c.nome))):h('span',{style:{color:'var(--ink-soft)'}},'—')),
+                          h('td',null,h('select',{value:item.subcategoriaId||'',disabled:itemJaLancado||!cat||catEhTransferencia,style:{minWidth:150},onChange:e=>atualizarItemExtrato(item.id,'subcategoriaId',e.target.value)},h('option',{value:''},catEhTransferencia?'Não se aplica':'Selecione'),subs.map(sub=>h('option',{key:sub.id,value:sub.id},sub.nome)))),
+                          h('td',null,catEhTransferencia?h('select',{value:item.contaDestinoId||'',disabled:itemJaLancado,required:true,style:{minWidth:160},onChange:e=>atualizarItemExtrato(item.id,'contaDestinoId',e.target.value)},h('option',{value:''},'Selecione o destino'),contasBancarias.filter(c=>String(c.id)!==String(concilContaId)).map(c=>h('option',{key:c.id,value:c.id},c.nome))):h('span',{style:{color:'var(--ink-soft)'}},'—')),
                           h('td',null,itemJaLancado?h('span',{style:{color:'#15803D',fontWeight:700}},'Já lançado'):h('button',{type:'button',className:'primary',onClick:()=>lancarItemExtrato(item.id)},'Lançar'))
                         );
                       })),
