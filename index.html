@@ -951,6 +951,32 @@
         setPluggyItemId([]); setPluggyItem([]); setPluggyAccounts([]); setPluggyError("");
       }
 
+      async function excluirInstituicaoPluggy(itemId, nome) {
+        if (!session?.user?.id || !itemId) return;
+        if (!window.confirm("Excluir a integração com " + (nome || "esta instituição") + "? O vínculo será removido do FoundMyApp, mas o histórico financeiro já importado será preservado. Esta ação não cancela a autorização diretamente no banco.")) return;
+        const { error } = await supabaseClient.from("pluggy_connections").delete()
+          .eq("user_id", session.user.id).eq("item_id", itemId);
+        if (error) return alert("Não foi possível excluir a integração: " + error.message);
+        setPluggyItemId(prev => prev.filter(id => String(id) !== String(itemId)));
+        setPluggyItem(prev => prev.filter(item => String(item.id || item.itemId) !== String(itemId)));
+        setPluggyAccounts(prev => prev.filter(account => String(account.itemId || account.item_id || "") !== String(itemId)));
+        setPluggyError("");
+      }
+
+      async function excluirLayoutExtrato(layout) {
+        if (!session?.user?.id || !layout?.id) return;
+        if (!window.confirm("Excluir o layout " + (layout.nome || "") + "? Esta ação não poderá ser desfeita.")) return;
+        const { error } = await supabaseClient.from("layouts_faturas_pdf").delete()
+          .eq("id", layout.id).eq("user_id", session.user.id);
+        if (error) return alert("Não foi possível excluir o layout: " + error.message);
+        setLayoutsExtrato(prev => prev.filter(item => String(item.id) !== String(layout.id)));
+        if (String(layoutExtratoSelecionado) === String(layout.id)) {
+          const restante = layoutsExtrato.find(item => String(item.id) !== String(layout.id));
+          setLayoutExtratoSelecionado(restante?.id || "");
+        }
+        if (String(layoutExtratoEdit) === String(layout.id)) setLayoutExtratoEdit(null);
+      }
+
       async function loadDataFromSupabase(userId) {
         setDataLoading(true);
         const { data } = await supabaseClient.from('app_data').select('*').eq('user_id', userId).single();
@@ -6390,10 +6416,11 @@
                 h('div',{style:{fontSize:12,color:'var(--ink-soft)',marginBottom:10}},pluggyItemId.length+' instituição(ões) conectada(s)'),
                 pluggyItemId.length ? h('div',{className:'list-vertical'},pluggyItemId.map((id,i)=>{
                   const item=(pluggyItem||[]).find(x=>String(x.id||x.itemId)===String(id)) || {};
-                  return h('div',{key:id,className:'list-item'},h('div',{className:'list-item-main'},
-                    h('strong',null,item.connector?.name||item.connectorName||item.name||('Instituição '+(i+1))),
+                  const nomeInstituicao=item.connector?.name||item.connectorName||item.name||('Instituição '+(i+1));
+                  return h('div',{key:id,className:'list-item',style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'}},h('div',{className:'list-item-main',style:{minWidth:0,flex:1}},
+                    h('strong',null,nomeInstituicao),
                     h('div',{style:{fontSize:11,color:'var(--ink-soft)'}},'Identificador: '+id)
-                  ));
+                  ),h('button',{type:'button',className:'action-btn danger',onClick:()=>excluirInstituicaoPluggy(id,nomeInstituicao)},h(Trash2,{size:14})," Excluir"));
                 })) : h('div',{style:{padding:12,textAlign:'center',color:'var(--ink-soft)'}},'Nenhuma instituição conectada. Use o botão “Conectar instituição” na tela de Conciliação Bancária.')
               ),
               h('div',{className:'form-card',style:{padding:14}},
@@ -6419,7 +6446,10 @@
                 layoutsExtratoCarregando && h('div',{className:'warning-box'},"Carregando layouts..."),
                 layoutsExtrato.length>0 && h('div',{className:'list-vertical',style:{marginBottom:16}},layoutsExtrato.map(l=>h('div',{key:l.id,className:'list-item'},
                   h('div',{className:'list-item-main'},h('strong',null,l.banco+" — "+l.nome),h('div',{style:{fontSize:11,color:'var(--ink-soft)'}},"Detecção automática das páginas com movimentações")),
-                  h('button',{type:'button',className:'action-btn',onClick:()=>editarLayoutExtrato(l)},h(Pencil,{size:14})," Configurar")
+                  h('div',{style:{display:'flex',gap:7,flexWrap:'wrap'}},
+                    h('button',{type:'button',className:'action-btn',onClick:()=>editarLayoutExtrato(l)},h(Pencil,{size:14})," Configurar"),
+                    h('button',{type:'button',className:'action-btn danger',onClick:()=>excluirLayoutExtrato(l)},h(Trash2,{size:14})," Excluir")
+                  )
                 ))),
                 layoutExtratoForm && h('div',{style:{border:'1px solid var(--line)',borderRadius:12,padding:14,marginTop:12}},
                   h('strong',{style:{display:'block',marginBottom:12}},layoutExtratoEdit?"Editar layout":"Novo layout de extrato"),
