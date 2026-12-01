@@ -232,6 +232,8 @@
       const [contabImprimirTotais, setContabImprimirTotais] = useState(false);
       const [contabBalanceteZebrado, setContabBalanceteZebrado] = useState(false);
       const [contabBalanceteDestacarInvertidas, setContabBalanceteDestacarInvertidas] = useState(false);
+      const [contabAssinaturas, setContabAssinaturas] = useState({responsavelNome:"",responsavelCpf:"",responsavelCargo:"",contadorNome:"",contadorCpf:"",contadorCrc:""});
+      const [contabPdfModalAberto, setContabPdfModalAberto] = useState(false);
       const [contabRazaoContaId, setContabRazaoContaId] = useState("");
       const [contabRazaoBusca, setContabRazaoBusca] = useState("");
       const [contabRazaoSeletorAberto, setContabRazaoSeletorAberto] = useState(false);
@@ -5957,6 +5959,7 @@
             h('div', { className: 'sub-nav', style: { marginBottom: 16 } },
               screen === "cadastros-contabilidade" ? h(React.Fragment,null,
                 h('button', { className: contabTab === "plano" ? "active" : "", onClick: () => setContabTab("plano") }, "Plano de Contas"),
+                h('button',{className:contabTab==="assinaturas"?"active":"",onClick:()=>{setContabTab("assinaturas");carregarAssinaturasContabeis();}},"Assinaturas"),
                 h('button',{className:contabTab==="parametros"?"active":"",onClick:()=>{setContabTab("parametros");setParamTipo("PAGAMENTO");}},"Parâmetros Contábeis")
               ) : h(React.Fragment,null,
                 h('button', { className: contabTab === "lancamentos" ? "active" : "", onClick: () => setContabTab("lancamentos") }, "Lançamentos"),
@@ -6216,6 +6219,7 @@
                 h("div",{className:"field"},[h("label",null,"Data final"),h("input",{type:"date",value:contabConsultaFim,onChange:e=>setContabConsultaFim(e.target.value)})]),
                 h("button",{type:"button",className:"primary",onClick:consultarRelatorioContabil},[h(Search,{size:15})," Consultar relatório"]),
                 contabRelatorioExecutado && h("button",{type:"button",className:"action-btn",onClick:()=>exportarContabilidadeExcel("relatorio")},[h(Download,{size:15})," Exportar Excel"]),
+                contabRelatorioExecutado && contabRelatorioTipo==="balancete" && h("button",{type:"button",className:"primary",onClick:()=>setContabPdfModalAberto(true)},[h(Printer,{size:15})," Gerar PDF"]),
 
               ]),
               !contabRelatorioExecutado ? h("div",{style:{padding:24,textAlign:"center",color:"var(--ink-soft)"}}, "Selecione o período e clique em Consultar relatório.") :
@@ -6230,7 +6234,7 @@
                   h("label",{style:{display:"inline-flex",alignItems:"center",gap:7,cursor:"pointer",fontSize:13}},h("input",{type:"checkbox",checked:contabBalanceteZebrado,onChange:e=>setContabBalanceteZebrado(e.target.checked)})," Linhas zebradas"),
                   h("label",{style:{display:"inline-flex",alignItems:"center",gap:7,cursor:"pointer",fontSize:13}},h("input",{type:"checkbox",checked:contabBalanceteDestacarInvertidas,onChange:e=>setContabBalanceteDestacarInvertidas(e.target.checked)})," Destacar contas com saldo invertido")
                 ),
-                h("table",null,[
+                h("table",{id:contabRelatorioTipo==="balancete"?"contab-balancete-tabela":undefined},[
                   h("thead",null,h("tr",null,(contabRelatorioTipo==="balancete"||contabRelatorioTipo==="balanco"?["Código","Conta","Saldo Inicial","Débito","Crédito","Saldo Final"]:["Código","Conta","Débitos","Créditos","Saldo Devedor","Saldo Credor"]).map((v,i)=>h("th",{key:i,className:i>1?"right":""},v)))),
                   h("tbody",null,(contabRelatorioTipo==="balancete"||contabRelatorioTipo==="balanco") ? (()=>{
                     const isBalanco=contabRelatorioTipo==="balanco";
