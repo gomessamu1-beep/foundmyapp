@@ -7532,7 +7532,7 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
               extratoSantanderErro && h('div',{className:'warning-box',style:{marginBottom:12}}, extratoSantanderErro),
               extratoSantanderModalOpen && extratoSantanderPreview.length>0 && ReactDOM.createPortal(
                 h('div',{className:'pdf-modal-overlay',onClick:()=>setExtratoSantanderModalOpen(false)},
-                  h('div',{className:'pdf-modal-content',onClick:e=>e.stopPropagation(),style:{maxWidth:1280,width:'98vw',maxHeight:'90vh',overflowY:'auto'}},
+                  h('div',{className:'pdf-modal-content',onClick:e=>e.stopPropagation(),style:{width:'min(1500px, 98vw)',maxWidth:'98vw',maxHeight:'92vh',overflowY:'auto',overflowX:'hidden',boxSizing:'border-box',padding:18}},
                     h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,marginBottom:12}},
                       h('strong',{style:{fontSize:18}},'Prévia do extrato — '+extratoSantanderArquivo),
                       h('button',{type:'button',className:'action-btn',onClick:()=>setExtratoSantanderModalOpen(false)},h(XIcon,{size:16}))
@@ -7545,8 +7545,8 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
                       h('span',{style:{fontSize:12,fontWeight:700}},'Conta bancária selecionada:'),
                       h('span',{style:{fontSize:12}},getConta(concilContaId)?.nome || 'Selecione a conta no filtro da conciliação')
                     ),
-                    h('div',{style:{overflowX:'auto'}},h('table',{style:{minWidth:1080,width:'100%'}},
-                      h('thead',null,h('tr',null,h('th',null,'Data'),h('th',null,'Descrição'),h('th',{className:'right'},'Valor'),h('th',null,'Categoria'),h('th',null,'Subcategoria'),h('th',null,'Banco de destino'),h('th',null,'Ação'))),
+                    h('div',{style:{width:'100%',maxWidth:'100%',overflowX:'auto',overflowY:'visible',paddingBottom:12,boxSizing:'border-box',WebkitOverflowScrolling:'touch'}},h('table',{style:{minWidth:1120,width:'100%',borderCollapse:'separate',borderSpacing:0}},
+                      h('thead',null,h('tr',null,h('th',null,'Data'),h('th',null,'Descrição'),h('th',{className:'right'},'Valor'),h('th',null,'Categoria'),h('th',null,'Subcategoria'),h('th',null,'Banco de destino'),h('th',{style:{minWidth:120,width:120,whiteSpace:'nowrap',position:'sticky',right:0,background:'var(--card)',zIndex:2}},'Ação'))),
                       h('tbody',null,extratoSantanderPreview.map(item=>{
                         const cat=(categorias||[]).find(c=>String(c.id)===String(item.categoriaId));
                         const catEhTransferencia=categoriaExtratoEhTransferencia(cat);
@@ -7559,7 +7559,7 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
                           h('td',null,h('select',{value:item.categoriaId||'',disabled:itemJaLancado,style:{minWidth:150},onChange:e=>atualizarItemExtrato(item.id,'categoriaId',e.target.value)},h('option',{value:''},'Selecione'),(categorias||[]).map(c=>h('option',{key:c.id,value:c.id},c.nome)))),
                           h('td',null,h('select',{value:item.subcategoriaId||'',disabled:itemJaLancado||!cat||catEhTransferencia,style:{minWidth:150},onChange:e=>atualizarItemExtrato(item.id,'subcategoriaId',e.target.value)},h('option',{value:''},catEhTransferencia?'Não se aplica':'Selecione'),subs.map(sub=>h('option',{key:sub.id,value:sub.id},sub.nome)))),
                           h('td',null,catEhTransferencia?h('select',{value:item.contaDestinoId||'',disabled:itemJaLancado,required:true,style:{minWidth:160},onChange:e=>atualizarItemExtrato(item.id,'contaDestinoId',e.target.value)},h('option',{value:''},'Selecione o destino'),contasBancarias.filter(c=>String(c.id)!==String(concilContaId)).map(c=>h('option',{key:c.id,value:c.id},c.nome))):h('span',{style:{color:'var(--ink-soft)'}},'—')),
-                          h('td',null,itemJaLancado?h('span',{style:{color:'#15803D',fontWeight:700}},'Já lançado'):h('button',{type:'button',className:'primary',onClick:()=>lancarItemExtrato(item.id)},'Lançar'))
+                          h('td',{style:{minWidth:120,width:120,whiteSpace:'nowrap',position:'sticky',right:0,background:'var(--card)',zIndex:1,boxShadow:'-4px 0 6px rgba(0,0,0,.05)',textAlign:'center'}},itemJaLancado?h('span',{style:{color:'#15803D',fontWeight:700,whiteSpace:'nowrap'}},'Já lançado'):h('button',{type:'button',className:'primary',style:{minWidth:88,whiteSpace:'nowrap',padding:'9px 12px',display:'inline-flex',justifyContent:'center'},onClick:()=>lancarItemExtrato(item.id)},'Lançar'))
                         );
                       })),
                       h('tfoot',null,h('tr',null,h('td',{colSpan:7,style:{fontWeight:700,textAlign:'right'}},extratoSantanderPreview.length+' movimentação(ões) identificada(s)')))
