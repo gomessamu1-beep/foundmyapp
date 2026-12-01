@@ -6353,7 +6353,7 @@
                       indiceLinhaBalancete++;
                       const estiloCelula={backgroundColor:fundoLinha,color:destacarLinha?"#b91c1c":undefined};
                       linhas.push(h("tr",{key:conta.id,style:{fontWeight:contabBalanceteDestacarSinteticas&&conta.tipo==="SINTETICA"?700:400}},[
-                        h("td",{style:estiloCelula},conta.codigo),h("td",{style:{...estiloCelula,paddingLeft:(nivelConta(conta)*8+8)+"px"}},conta.tipo==="ANALITICA"?h("button",{type:"button",onClick:()=>{setContabRelatorioTipo("razao");setContabRazaoContaId(String(conta.id));setContabRazaoBusca("");},style:{border:0,background:"transparent",padding:0,color:destacarLinha?"#b91c1c":"var(--primary)",textDecoration:"underline",cursor:"pointer",font: "inherit",fontWeight:400}},conta.descricao):conta.descricao),
+                        h("td",{style:estiloCelula},conta.codigo),h("td",{style:{...estiloCelula,paddingLeft:(nivelConta(conta)*8+8)+"px"}},conta.tipo==="ANALITICA"?h("button",{type:"button",onClick:()=>{setContabRelatorioTipo("razao");setContabRazaoContaId(String(conta.id));setContabRazaoBusca("");},style:{border:0,background:"transparent",padding:0,color:destacarLinha?"#b91c1c":"var(--primary)",textDecoration:"none",cursor:"pointer",font: "inherit",fontWeight:400}},conta.descricao):conta.descricao),
                         h("td",{className:"right num",style:estiloCelula},formatBRL(saldoInicial)),
                         h("td",{className:"right num",style:estiloCelula},formatBRL(debito)),
                         h("td",{className:"right num",style:estiloCelula},formatBRL(credito)),
