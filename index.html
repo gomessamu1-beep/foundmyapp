@@ -3016,7 +3016,7 @@
       function atualizarItemExtrato(id, campo, valor) {
         setExtratoSantanderPreview(prev => prev.map(item => {
           if (String(item.id) !== String(id)) return item;
-          if (campo === "categoriaId") return { ...item, categoriaId: valor, subcategoriaId: "" };
+          if (campo === "categoriaId") return { ...item, categoriaId: valor, subcategoriaId: "", contaDestinoId: "" };
           return { ...item, [campo]: valor };
         }));
       }
@@ -3050,22 +3050,48 @@
         if (!categoria?.id) return setExtratoSantanderErro("Selecione a categoria deste lançamento.");
         const subcategoria = getSubcategoria(item.categoriaId, item.subcategoriaId);
         if (!subcategoria?.id && !categoria.isTransferencia) return setExtratoSantanderErro("Selecione a subcategoria deste lançamento.");
+        if (categoria.isTransferencia) {
+          if (!item.contaDestinoId) return setExtratoSantanderErro("Selecione o banco de destino desta transferência.");
+          if (String(item.contaDestinoId) === String(concilContaId)) return setExtratoSantanderErro("O banco de destino deve ser diferente do banco de origem.");
+        }
         const valor = Math.abs(Number(item.movimento || 0));
         if (!valor) return setExtratoSantanderErro("Este lançamento não possui valor válido.");
         const data = item.data || currentDate();
         const competencia = String(data).slice(0,7);
         if (isDiaFechado(data) || isMesFechado(competencia)) return setExtratoSantanderErro("O dia ou mês deste lançamento está fechado.");
-        const entry = {
-          id: uid(), descricao: String(item.descricao || "Movimentação importada").trim(),
-          observacao: "Importado do extrato PDF " + extratoSantanderArquivo,
-          total: valor, dataCompra: data, parcelas: 1, parcelaInicial: 1, inicio: competencia,
-          recorrente: false, cartaoId: null, categoriaId: categoria.id,
-          subcategoriaId: subcategoria?.id || null, status: "Baixado", criadoEm: Date.now(),
-          transferenciaId: null, isLancamentoDireto: true, origem: "CONCILIACAO BANCARIA",
-          bancoBaixaId: concilContaId, dataBaixa: data
-        };
-        if (Number(item.movimento) < 0) updateContasPagar(prev => [...prev, entry]);
-        else updateContasReceber(prev => [...prev, entry]);
+        if (categoria.isTransferencia) {
+          const transferenciaId = uid();
+          const descricao = String(item.descricao || "Transferência importada").trim();
+          const observacao = "Importado do extrato PDF " + extratoSantanderArquivo;
+          const debitoEntry = {
+            id: uid(), descricao: "Transferência enviada: " + descricao, observacao,
+            total: valor, dataCompra: data, parcelas: 1, parcelaInicial: 1, inicio: competencia,
+            recorrente: false, cartaoId: null, categoriaId: categoria.id, subcategoriaId: null,
+            status: "Baixado", criadoEm: Date.now(), transferenciaId, isLancamentoDireto: true,
+            origem: "CONCILIACAO BANCARIA", bancoBaixaId: concilContaId, dataBaixa: data
+          };
+          const creditoEntry = {
+            id: uid(), descricao: "Transferência recebida: " + descricao, observacao,
+            total: valor, dataCompra: data, parcelas: 1, parcelaInicial: 1, inicio: competencia,
+            recorrente: false, cartaoId: null, categoriaId: categoria.id, subcategoriaId: null,
+            status: "Baixado", criadoEm: Date.now(), transferenciaId, isLancamentoDireto: true,
+            origem: "CONCILIACAO BANCARIA", bancoBaixaId: item.contaDestinoId, dataBaixa: data
+          };
+          updateContasPagar(prev => [...prev, debitoEntry]);
+          updateContasReceber(prev => [...prev, creditoEntry]);
+        } else {
+          const entry = {
+            id: uid(), descricao: String(item.descricao || "Movimentação importada").trim(),
+            observacao: "Importado do extrato PDF " + extratoSantanderArquivo,
+            total: valor, dataCompra: data, parcelas: 1, parcelaInicial: 1, inicio: competencia,
+            recorrente: false, cartaoId: null, categoriaId: categoria.id,
+            subcategoriaId: subcategoria?.id || null, status: "Baixado", criadoEm: Date.now(),
+            transferenciaId: null, isLancamentoDireto: true, origem: "CONCILIACAO BANCARIA",
+            bancoBaixaId: concilContaId, dataBaixa: data
+          };
+          if (Number(item.movimento) < 0) updateContasPagar(prev => [...prev, entry]);
+          else updateContasReceber(prev => [...prev, entry]);
+        }
         setExtratoSantanderPreview(prev => prev.map(x => String(x.id) === String(id) ? {...x,lancado:true} : x));
         setExtratoSantanderErro("");
       }
@@ -7476,8 +7502,8 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
                       h('span',{style:{fontSize:12,fontWeight:700}},'Conta bancária selecionada:'),
                       h('span',{style:{fontSize:12}},getConta(concilContaId)?.nome || 'Selecione a conta no filtro da conciliação')
                     ),
-                    h('div',{style:{overflowX:'auto'}},h('table',{style:{minWidth:900,width:'100%'}},
-                      h('thead',null,h('tr',null,h('th',null,'Data'),h('th',null,'Descrição'),h('th',{className:'right'},'Valor'),h('th',null,'Categoria'),h('th',null,'Subcategoria'),h('th',null,'Ação'))),
+                    h('div',{style:{overflowX:'auto'}},h('table',{style:{minWidth:1080,width:'100%'}},
+                      h('thead',null,h('tr',null,h('th',null,'Data'),h('th',null,'Descrição'),h('th',{className:'right'},'Valor'),h('th',null,'Categoria'),h('th',null,'Subcategoria'),h('th',null,'Banco de destino'),h('th',null,'Ação'))),
                       h('tbody',null,extratoSantanderPreview.map(item=>{
                         const cat=getCategoria(item.categoriaId);
                         const subs=cat?.subcategorias||[];
@@ -7487,11 +7513,12 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
                           h('td',null,item.descricao||'—'),
                           h('td',{className:'right num'},item.movimento==null?'—':showMoney(Math.abs(Number(item.movimento)))),
                           h('td',null,h('select',{value:item.categoriaId||'',disabled:itemJaLancado,style:{minWidth:150},onChange:e=>atualizarItemExtrato(item.id,'categoriaId',e.target.value)},h('option',{value:''},'Selecione'),(categorias||[]).map(c=>h('option',{key:c.id,value:c.id},c.nome)))),
-                          h('td',null,h('select',{value:item.subcategoriaId||'',disabled:itemJaLancado||!cat,style:{minWidth:150},onChange:e=>atualizarItemExtrato(item.id,'subcategoriaId',e.target.value)},h('option',{value:''},cat?.isTransferencia?'Não se aplica':'Selecione'),subs.map(sub=>h('option',{key:sub.id,value:sub.id},sub.nome)))),
+                          h('td',null,h('select',{value:item.subcategoriaId||'',disabled:itemJaLancado||!cat||cat.isTransferencia,style:{minWidth:150},onChange:e=>atualizarItemExtrato(item.id,'subcategoriaId',e.target.value)},h('option',{value:''},cat?.isTransferencia?'Não se aplica':'Selecione'),subs.map(sub=>h('option',{key:sub.id,value:sub.id},sub.nome)))),
+                          h('td',null,cat?.isTransferencia?h('select',{value:item.contaDestinoId||'',disabled:itemJaLancado,required:true,style:{minWidth:160},onChange:e=>atualizarItemExtrato(item.id,'contaDestinoId',e.target.value)},h('option',{value:''},'Selecione o destino'),contasBancarias.filter(c=>String(c.id)!==String(concilContaId)).map(c=>h('option',{key:c.id,value:c.id},c.nome))):h('span',{style:{color:'var(--ink-soft)'}},'—')),
                           h('td',null,itemJaLancado?h('span',{style:{color:'#15803D',fontWeight:700}},'Já lançado'):h('button',{type:'button',className:'primary',onClick:()=>lancarItemExtrato(item.id)},'Lançar'))
                         );
                       })),
-                      h('tfoot',null,h('tr',null,h('td',{colSpan:6,style:{fontWeight:700,textAlign:'right'}},extratoSantanderPreview.length+' movimentação(ões) identificada(s)')))
+                      h('tfoot',null,h('tr',null,h('td',{colSpan:7,style:{fontWeight:700,textAlign:'right'}},extratoSantanderPreview.length+' movimentação(ões) identificada(s)')))
                     )),
                     extratoSantanderErro && h('div',{className:'warning-box',style:{marginTop:12}},extratoSantanderErro),
                     h('div',{style:{display:'flex',justifyContent:'flex-end',gap:8,marginTop:14}},
