@@ -4284,7 +4284,7 @@
               setEditingRecurringOccurrence(null);
               setModalOpen(false);
             } else if (editingId) {
-              updateContasPagar(prev => prev.map(p => p.id === editingId ? { ...p, ...novoRegistro, ...(p.parcelaIndividual ? { parcelaIndividual: true, numeroParcelaOriginal: p.numeroParcelaOriginal, totalParcelasOriginal: p.totalParcelasOriginal, grupoParcelamentoId: p.grupoParcelamentoId, parcelas: 1, parcelaInicial: 1 } : {}), status: p.status, bancoBaixaId: p.bancoBaixaId, dataBaixa: p.dataBaixa, mesesExcluidos: p.mesesExcluidos, canceladoEm: p.canceladoEm } : p));
+              updateContasPagar(prev => prev.map(p => p.id === editingId ? { ...p, ...novoRegistro, ...(p.parcelaIndividual ? { parcelaIndividual: true, numeroParcelaOriginal: p.numeroParcelaOriginal, totalParcelasOriginal: p.totalParcelasOriginal, grupoParcelamentoId: p.grupoParcelamentoId, parcelas: 1, parcelaInicial: 1 } : {}), status: p.status, bancoBaixaId: p.bancoBaixaId, dataBaixa: p.isLancamentoDireto ? (dataLancamento || p.dataBaixa) : p.dataBaixa, mesesExcluidos: p.mesesExcluidos, canceladoEm: p.canceladoEm } : p));
               setModalOpen(false);
             } else {
               if (isRecorrente) {
@@ -7633,7 +7633,7 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
                       
                       h('div', { style: { display: 'flex', gap: 8 } }, 
                           h('button', { type: 'button', className: 'action-btn', onClick: () => setConcilEditModal({ open: false, item: null }) }, "Cancelar"), 
-                          h('button', { type: 'button', className: 'primary', onClick: () => { const ref = concilEditModal.item.itemRef; const tipo = concilEditModal.item.tipoOrigem; setConcilEditModal({ open: false, item: null }); setEditingId(ref.id); setDescricao(ref.descricao); setObservacao(ref.observacao || ''); setValorTotal(ref.total.toFixed(2).replace('.', ',')); setValorParcelaInput(ref.recorrente ? '' : (ref.valorParcela || ref.total).toFixed(2).replace('.', ',')); setDataLancamento(ref.dataCompra || currentDate()); setFaturaMes(ref.inicio || month); setParcelas(ref.parcelas.toString()); setParcelaAtual((ref.parcelaInicial || 1).toString()); setCategoriaId(ref.categoriaId || ''); setSubcategoriaId(ref.subcategoriaId || ''); setIsRecorrente(!!ref.recorrente); setLancamentoTab(tipo); setModalOpen(true); } }, "Editar")
+                          h('button', { type: 'button', className: 'primary', onClick: () => { const ref = concilEditModal.item.itemRef; const tipo = concilEditModal.item.tipoOrigem; setConcilEditModal({ open: false, item: null }); setEditingId(ref.id); setDescricao(ref.descricao); setObservacao(ref.observacao || ''); setValorTotal(ref.total.toFixed(2).replace('.', ',')); setValorParcelaInput(ref.recorrente ? '' : (ref.valorParcela || ref.total).toFixed(2).replace('.', ',')); setDataLancamento(ref.isLancamentoDireto ? (ref.dataBaixa || ref.dataCompra || currentDate()) : (ref.dataCompra || currentDate())); setFaturaMes(ref.inicio || month); setParcelas(ref.parcelas.toString()); setParcelaAtual((ref.parcelaInicial || 1).toString()); setCategoriaId(ref.categoriaId || ''); setSubcategoriaId(ref.subcategoriaId || ''); setIsRecorrente(!!ref.recorrente); setLancamentoTab(tipo); setModalOpen(true); } }, "Editar")
                       )
                   );
               })()
@@ -7826,7 +7826,7 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
               
               h('div', { className: 'field full' }, h('label', null, "Descrição *"), h('input', { type: 'text', value: descricao, onChange: e => setDescricao(e.target.value), required: true })),
               h('div', { className: 'field full' }, h('label', null, "Observação (Opcional)"), h('input', { type: 'text', value: observacao, onChange: e => setObservacao(e.target.value), placeholder: 'Campo livre para detalhes adicionais' })),
-              h('div', { className: 'field' }, h('label', null, lancamentoTab === "cartao" ? "Data *" : "Data de emissão *"), h('input', { type: 'date', value: dataLancamento, onChange: e => setDataLancamento(e.target.value), required: true })),
+              h('div', { className: 'field' }, h('label', null, (lancamentoTab === 'pagar' ? contasPagar.find(p => p.id === editingId)?.isLancamentoDireto : lancamentoTab === 'receber' ? contasReceber.find(p => p.id === editingId)?.isLancamentoDireto : false) ? 'Data da baixa *' : lancamentoTab === "cartao" ? "Data *" : "Data de emissão *"), h('input', { type: 'date', value: dataLancamento, onChange: e => setDataLancamento(e.target.value), required: true })),
               lancamentoTab !== "cartao" && h('div', { className: 'field' }, h('label', null, "Data de vencimento"), h('input', { type: 'date', value: dataVencimento, onChange: e => setDataVencimento(e.target.value) })), 
               lancamentoTab === "cartao" && h('div', { className: 'field' }, h('label', null, "Competência Mês *"), h('input', { type: 'month', value: faturaMes, onChange: e => setFaturaMes(e.target.value), required: true })),
               
