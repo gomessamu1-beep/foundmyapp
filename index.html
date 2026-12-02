@@ -413,7 +413,7 @@
       const [mostrarLancamentosTerminando, setMostrarLancamentosTerminando] = useState(false);
       const [expandedCartaoDetailsIds, setExpandedCartaoDetailsIds] = useState([]);
       const [batchPagarIds, setBatchPagarIds] = useState([]);
-      const [negociacaoModal, setNegociacaoModal] = useState({ open:false, valorTotal:"", quantidade:"2", primeiroVencimento:"", categoriaId:"", subcategoriaId:"" });
+      const [negociacaoModal, setNegociacaoModal] = useState({ open:false, valorTotal:"", quantidade:"2", primeiroVencimento:"", categoriaId:"", subcategoriaId:"", parcelas:[], totalCalculado:null });
       const [pagarConsultaExecutada, setPagarConsultaExecutada] = useState(false);
       const [pagarVisao, setPagarVisao] = useState("lancamentos");
       const [pagarCalendarioMes, setPagarCalendarioMes] = useState(currentMonth());
@@ -2642,6 +2642,22 @@
         const total = selecionados.reduce((s,p) => s + Math.round(Number(p.valorParcela ?? p.total ?? 0) * 100), 0) / 100;
         setNegociacaoModal({ open:true, valorTotal:total.toFixed(2).replace(".", ","), quantidade:"2", primeiroVencimento:vencimentos[0] || currentDate(), categoriaId:categoriasUnicas.length===1?categoriasUnicas[0]:"", subcategoriaId:subcatsUnicas.length===1?subcatsUnicas[0]:"" });
       }
+
+      function gerarParcelasNegociacao() {
+        const quantidade=Number(negociacaoModal.quantidade), total=parseValorInput(negociacaoModal.valorTotal);
+        if(!Number.isInteger(quantidade)||quantidade<1||quantidade>60)return alert("Informe uma quantidade de parcelas entre 1 e 60.");
+        if(!Number.isFinite(total)||total<=0)return alert("Informe um valor total negociado válido antes de gerar as parcelas.");
+        const centavos=Math.round(total*100),base=Math.floor(centavos/quantidade),resto=centavos%quantidade;
+        setNegociacaoModal(v=>({...v,parcelas:Array.from({length:quantidade},(_,i)=>({numero:i+1,valor:(base+(i<resto?1:0))/100})),totalCalculado:null}));
+      }
+      function calcularParcelasNegociacao() {
+        const parcelas=negociacaoModal.parcelas||[];
+        if(!parcelas.length)return alert("Clique em Gerar parcelas antes de calcular.");
+        const soma=parcelas.reduce((s,p)=>s+Math.round(parseValorInput(p.valor)*100),0),acordo=Math.round(parseValorInput(negociacaoModal.valorTotal)*100);
+        setNegociacaoModal(v=>({...v,totalCalculado:soma}));
+        if(soma!==acordo)return alert("A soma das parcelas ("+formatBRL(soma/100)+") não confere com o valor negociado ("+formatBRL(acordo/100)+"). Ajuste antes de salvar.");
+        alert("Cálculo conferido: a soma das parcelas corresponde ao valor negociado.");
+      }
       function confirmarNegociacaoPagar(e) {
         if (e?.preventDefault) e.preventDefault();
         const modal = negociacaoModal;
@@ -2651,6 +2667,11 @@
         if (!selecionados.length) return alert("Selecione ao menos um título.");
         if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > 60) return alert("Informe uma quantidade de parcelas entre 1 e 60.");
         if (!Number.isFinite(valorAcordo) || valorAcordo <= 0) return alert("Informe um valor total negociado válido.");
+        if(!Array.isArray(modal.parcelas)||modal.parcelas.length!==quantidade)return alert("Gere as parcelas antes de salvar a negociação.");
+        const parcelasCentavos=modal.parcelas.map(p=>Math.round(parseValorInput(p.valor)*100));
+        if(parcelasCentavos.some(v=>!Number.isFinite(v)||v<=0))return alert("Todas as parcelas devem ter valores válidos e maiores que zero.");
+        const somaParcelasCentavos=parcelasCentavos.reduce((s,v)=>s+v,0);
+        if(somaParcelasCentavos!==Math.round(valorAcordo*100))return alert("Não é possível salvar: a soma das parcelas ("+formatBRL(somaParcelasCentavos/100)+") deve ser exatamente igual ao valor negociado ("+formatBRL(valorAcordo)+").");
         if (!modal.primeiroVencimento || !modal.categoriaId) return alert("Informe a categoria e o primeiro vencimento do acordo.");
         const categoria = getCategoria(modal.categoriaId);
         if (!categoria) return alert("Selecione uma categoria válida.");
@@ -2659,14 +2680,13 @@
         if (bloqueados.length) return alert("Há títulos selecionados que não podem ser negociados. Atualize a seleção e tente novamente.");
         const originalCentavos = selecionados.reduce((s,p) => s + Math.round(Number(p.valorParcela ?? p.total ?? 0) * 100), 0);
         const acordoCentavos = Math.round(valorAcordo * 100);
-        const base = Math.floor(acordoCentavos / quantidade), resto = acordoCentavos % quantidade;
+        const valoresParcelas = parcelasCentavos;
         const diferencaCentavos = Math.abs(acordoCentavos-originalCentavos);
         const diferencaBase = Math.floor(diferencaCentavos/quantidade), diferencaResto = diferencaCentavos%quantidade;
         const negociacaoId = uid(), agora = Date.now();
         const snapshot = selecionados.map(p => ({ id:p.id, descricao:p.descricao || "", dataEmissao:p.dataCompra || "", vencimento:p.dataVencimento || p.dataCompra || "", categoriaId:p.categoriaId || "", subcategoriaId:p.subcategoriaId || "", valor:Number(p.valorParcela ?? p.total ?? 0), observacao:p.observacao || "" }));
         const novos = Array.from({length:quantidade},(_,i) => {
-          const centavos = base + (i < resto ? 1 : 0);
-          const valor = centavos / 100;
+          const valor = valoresParcelas[i] / 100;
           const vencimento = adicionarMesesDataISO(modal.primeiroVencimento, i);
           return { id:uid(), descricao:"Acordo de negociação ("+(i+1)+"/"+quantidade+") - "+selecionados.map(p=>p.descricao).filter(Boolean).join(", ").slice(0,110), observacao:"Acordo gerado a partir de "+selecionados.length+" título(s) original(is).", total:valor, valorBase:valor, valorParcela:valor, valorParcelaBase:valor, acrescimo:acordoCentavos>originalCentavos?(diferencaBase+(i<diferencaResto?1:0))/100:0, desconto:originalCentavos>acordoCentavos?(diferencaBase+(i<diferencaResto?1:0))/100:0, dataCompra:vencimento, dataVencimento:vencimento, parcelas:quantidade, parcelaInicial:i+1, numeroParcelaOriginal:i+1, totalParcelasOriginal:quantidade, parcelaIndividual:true, grupoParcelamentoId:negociacaoId, negociacaoId, parcelasNegociadas:i===0?snapshot:undefined, categoriaId:modal.categoriaId, subcategoriaId:categoria.isTransferencia?null:modal.subcategoriaId, recorrente:false, cartaoId:null, status:"Em aberto", bancoBaixaId:null, dataBaixa:null, criadoEm:agora, origem:"CONTAS A PAGAR - NEGOCIAÇÃO" };
         });
@@ -2674,7 +2694,7 @@
         const atualizados = contasPagar.map(p => originaisIds.has(String(p.id)) ? { ...p, status:"Negociado", negociadoOriginal:true, negociadoEm:new Date().toISOString(), negociacaoId, historicoNegociacao:snapshot } : p);
         updateContasPagar([...atualizados, ...novos]);
         setBatchPagarIds([]);
-        setNegociacaoModal({open:false,valorTotal:"",quantidade:"2",primeiroVencimento:"",categoriaId:"",subcategoriaId:""});
+        setNegociacaoModal({open:false,valorTotal:"",quantidade:"2",primeiroVencimento:"",categoriaId:"",subcategoriaId:"",parcelas:[],totalCalculado:null});
         alert("Negociação criada: "+quantidade+" parcela(s), total de "+formatBRL(valorAcordo)+". Os títulos originais foram preservados no histórico e retirados da lista de títulos em aberto.");
       }
       function toggleSelectAllPagar() { if (batchPagarIds.length === contasPagarConsulta.length) setBatchPagarIds([]); else setBatchPagarIds(contasPagarConsulta.map(p => p.id)); }
@@ -8223,12 +8243,21 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
             h('form',{onSubmit:confirmarNegociacaoPagar,style:{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:12}},
               h('label',{style:{display:'flex',flexDirection:'column',gap:5,fontSize:12,fontWeight:700}},'Valor total negociado (R$)',h('input',{required:true,inputMode:'decimal',value:negociacaoModal.valorTotal,onChange:e=>setNegociacaoModal(v=>({...v,valorTotal:e.target.value})),placeholder:'0,00'})),
               h('label',{style:{display:'flex',flexDirection:'column',gap:5,fontSize:12,fontWeight:700}},'Quantidade de parcelas',h('input',{required:true,type:'number',min:1,max:60,step:1,value:negociacaoModal.quantidade,onChange:e=>setNegociacaoModal(v=>({...v,quantidade:e.target.value}))})),
+              h('div',{style:{gridColumn:'1 / -1',display:'flex',gap:8,flexWrap:'wrap'}},h('button',{type:'button',className:'action-btn',onClick:gerarParcelasNegociacao},'Gerar parcelas'),h('button',{type:'button',className:'action-btn',onClick:calcularParcelasNegociacao,disabled:!negociacaoModal.parcelas.length},'Calcular')),
+              negociacaoModal.parcelas.length>0 && h('div',{style:{gridColumn:'1 / -1',border:'1px solid var(--border)',borderRadius:8,padding:10}},
+                h('div',{style:{fontWeight:800,fontSize:13,marginBottom:8}},'Valores das parcelas — você pode editar'),
+                h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:8}},
+                  negociacaoModal.parcelas.map((parcela,i)=>h('label',{key:parcela.numero,style:{display:'flex',flexDirection:'column',gap:4,fontSize:11,fontWeight:700}},'Parcela '+parcela.numero,h('input',{type:'text',inputMode:'decimal',value:typeof parcela.valor==='number'?parcela.valor.toFixed(2).replace('.',','):parcela.valor,onChange:e=>setNegociacaoModal(v=>({...v,parcelas:v.parcelas.map((p,idx)=>idx===i?{...p,valor:e.target.value}:p),totalCalculado:null}))})))),
+                h('div',{style:{marginTop:10,fontSize:13,fontWeight:700}},'Total das parcelas: ',formatBRL(negociacaoModal.parcelas.reduce((s,p)=>s+(Number.isFinite(parseValorInput(p.valor))?parseValorInput(p.valor):0),0))),
+                negociacaoModal.totalCalculado!==null && h('div',{style:{fontSize:12,color:negociacaoModal.totalCalculado===Math.round(parseValorInput(negociacaoModal.valorTotal)*100)?'var(--green)':'var(--red)',marginTop:4}},'Último cálculo: ',formatBRL(negociacaoModal.totalCalculado/100)),
+              ),
+
               h('label',{style:{display:'flex',flexDirection:'column',gap:5,fontSize:12,fontWeight:700}},'Primeiro vencimento',h('input',{required:true,type:'date',value:negociacaoModal.primeiroVencimento,onChange:e=>setNegociacaoModal(v=>({...v,primeiroVencimento:e.target.value}))})),
               h('label',{style:{display:'flex',flexDirection:'column',gap:5,fontSize:12,fontWeight:700}},'Categoria',h('select',{required:true,value:negociacaoModal.categoriaId,onChange:e=>setNegociacaoModal(v=>({...v,categoriaId:e.target.value,subcategoriaId:''}))},h('option',{value:''},'Selecione'),categorias.filter(c=>c.tipo==='despesa').map(c=>h('option',{key:c.id,value:c.id},c.nome)))),
               !getCategoria(negociacaoModal.categoriaId)?.isTransferencia && h('label',{style:{display:'flex',flexDirection:'column',gap:5,fontSize:12,fontWeight:700}},'Subcategoria',h('select',{required:true,value:negociacaoModal.subcategoriaId,onChange:e=>setNegociacaoModal(v=>({...v,subcategoriaId:e.target.value}))},h('option',{value:''},'Selecione'),(getCategoria(negociacaoModal.categoriaId)?.subcategorias||[]).map(sub=>h('option',{key:sub.id,value:sub.id},sub.nome)))),
               h('div',{style:{gridColumn:'1 / -1',display:'flex',justifyContent:'flex-end',gap:8,marginTop:6}},
                 h('button',{type:'button',className:'action-btn',onClick:()=>setNegociacaoModal(v=>({...v,open:false}))},'Cancelar'),
-                h('button',{type:'submit',className:'primary'},'Gerar negociação'))))
+                h('button',{type:'submit',className:'primary',disabled:!negociacaoModal.parcelas.length},'Salvar negociação'))))
         ),
 
         batchDeleteModalOpen && h('div', { className: 'modal-overlay' },
