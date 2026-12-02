@@ -2640,7 +2640,7 @@
         const subcatsUnicas = [...new Set(selecionados.map(p => String(p.subcategoriaId || "")))];
         const vencimentos = selecionados.map(p => p.dataVencimento || p.dataCompra).filter(Boolean).sort();
         const total = selecionados.reduce((s,p) => s + Math.round(Number(p.valorParcela ?? p.total ?? 0) * 100), 0) / 100;
-        setNegociacaoModal({ open:true, valorTotal:total.toFixed(2).replace(".", ","), quantidade:"2", primeiroVencimento:vencimentos[0] || currentDate(), categoriaId:categoriasUnicas.length===1?categoriasUnicas[0]:"", subcategoriaId:subcatsUnicas.length===1?subcatsUnicas[0]:"" });
+        setNegociacaoModal({ open:true, valorTotal:total.toFixed(2).replace(".", ","), quantidade:"2", primeiroVencimento:vencimentos[0] || currentDate(), categoriaId:categoriasUnicas.length===1?categoriasUnicas[0]:"", subcategoriaId:subcatsUnicas.length===1?subcatsUnicas[0]:"", parcelas:[], totalCalculado:null });
       }
 
       function gerarParcelasNegociacao() {
