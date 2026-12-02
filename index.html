@@ -409,6 +409,7 @@
       
       const [selectedCartaoIds, setSelectedCartaoIds] = useState([]);
       const [filtroConciliacaoFatura, setFiltroConciliacaoFatura] = useState("todos");
+      const [ordemLancamentosCartao, setOrdemLancamentosCartao] = useState(() => { try { return localStorage.getItem("foundmyapp-cartao-ordem") || "data"; } catch(e) { return "data"; } });
       const [mostrarLancamentosTerminando, setMostrarLancamentosTerminando] = useState(false);
       const [expandedCartaoDetailsIds, setExpandedCartaoDetailsIds] = useState([]);
       const [batchPagarIds, setBatchPagarIds] = useState([]);
@@ -1490,7 +1491,19 @@
 
       // A opção "Exibir lançamentos terminando" controla somente a lista destacada em amarelo.
       // A lista principal de lançamentos do cartão deve sempre mostrar todas as parcelas.
-      const installmentsForMonthVisiveis = installmentsForMonthExibidos;
+      const installmentsForMonthVisiveis = useMemo(() => {
+        const lista = [...installmentsForMonthExibidos];
+        lista.sort((a, b) => {
+          if (ordemLancamentosCartao === "valor") return Number(b.valorParcela || 0) - Number(a.valorParcela || 0) || String(a.dataCompra || "").localeCompare(String(b.dataCompra || ""));
+          if (ordemLancamentosCartao === "categoria") {
+            const nomeA = String(getCategoria(a.categoriaId)?.nome || "").toLocaleLowerCase("pt-BR");
+            const nomeB = String(getCategoria(b.categoriaId)?.nome || "").toLocaleLowerCase("pt-BR");
+            return nomeA.localeCompare(nomeB, "pt-BR") || String(a.dataCompra || "").localeCompare(String(b.dataCompra || ""));
+          }
+          return String(a.dataCompra || "").localeCompare(String(b.dataCompra || "")) || String(a.descricao || "").localeCompare(String(b.descricao || ""), "pt-BR");
+        });
+        return lista;
+      }, [installmentsForMonthExibidos, ordemLancamentosCartao, categorias]);
 
       const contasPagarForMonth = useMemo(() => {
         const mapped = contasPagar.map(p => {
@@ -6660,7 +6673,14 @@
                 ),
                 h('div', { className: 'nav-month' }, h('button', { onClick: () => setMonth((m) => addMonths(m, -1)) }, h(ChevronLeft)), h('div', { className: 'month-label' }, formatMonthLabel(month)), h('button', { onClick: () => setMonth((m) => addMonths(m, 1)) }, h(ChevronRight))),
                 h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 12, marginBottom: 8, background: '#FAF8F2', padding: '8px 12px', borderRadius: 5, border: '1px solid var(--line)' } },
-                  h('span', { style: { fontSize: 13, color: 'var(--ink-soft)' } }, "Exibição dos lançamentos: Ordem cronológica"),
+                  h('div', { style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
+                    h('label', { htmlFor: 'ordem-lancamentos-cartao', style: { fontSize: 12, color: 'var(--ink-soft)' } }, 'Ordenar por:'),
+                    h('select', { id: 'ordem-lancamentos-cartao', value: ordemLancamentosCartao, onChange: e => { const v = e.target.value; setOrdemLancamentosCartao(v); try { localStorage.setItem("foundmyapp-cartao-ordem", v); } catch(err) {} }, style: { minWidth: 130, padding: '6px 8px', border: '1px solid var(--line)', borderRadius: 5, background: '#fff' } },
+                      h('option', { value: 'data' }, 'Data'),
+                      h('option', { value: 'valor' }, 'Valor (maior primeiro)'),
+                      h('option', { value: 'categoria' }, 'Categoria (A–Z)')
+                    )
+                  ),
                   h('div', { style: { display: 'flex', alignItems: 'center', gap: 6 } },
                     h('label', { htmlFor: 'filtro-conciliacao-lancamentos', style: { fontSize: 12, color: 'var(--ink-soft)' } }, 'Conciliação:'),
                     h('select', { id: 'filtro-conciliacao-lancamentos', value: filtroConciliacaoFatura, onChange: e => setFiltroConciliacaoFatura(e.target.value), style: { minWidth: 145, padding: '6px 8px', border: '1px solid var(--line)', borderRadius: 5, background: '#fff' } },
