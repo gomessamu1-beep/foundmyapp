@@ -418,6 +418,7 @@
       const [pagarVisao, setPagarVisao] = useState("lancamentos");
       const [pagarCalendarioMes, setPagarCalendarioMes] = useState(currentMonth());
       const [pagarCalendarioDiaSelecionado, setPagarCalendarioDiaSelecionado] = useState("");
+      const [pagarCalendarioModo, setPagarCalendarioModo] = useState("mes");
       const [pagarBuscaGeral, setPagarBuscaGeral] = useState("");
       const [pagarDataIni, setPagarDataIni] = useState("");
       const [pagarDataFim, setPagarDataFim] = useState("");
@@ -1674,6 +1675,17 @@
       const calendarioPagarInicioSemana = calendarioPagarPrimeiroDia.getDay();
       const calendarioPagarPorDia = calendarioPagarItens.reduce((acc, p) => { const data = p.dataCalendario || p.dataVencimento || p.dataCompra; if (data && data.slice(0,7) === pagarCalendarioMes) { (acc[data] ||= []).push(p); } return acc; }, {});
       const calendarioPagarSelecionados = pagarCalendarioDiaSelecionado ? (calendarioPagarPorDia[pagarCalendarioDiaSelecionado] || []) : [];
+      const calendarioPagarDataBase = pagarCalendarioDiaSelecionado || (pagarCalendarioMes + "-01");
+      const calendarioPagarDatasVisiveis = (() => {
+        if (pagarCalendarioModo === "dia") return [calendarioPagarDataBase];
+        if (pagarCalendarioModo === "semana") {
+          const base = new Date(calendarioPagarDataBase + "T12:00:00");
+          const inicio = new Date(base);
+          inicio.setDate(base.getDate() - base.getDay());
+          return Array.from({length:7}, (_,i) => { const d = new Date(inicio); d.setDate(inicio.getDate()+i); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); });
+        }
+        return [...Array.from({length:calendarioPagarInicioSemana}, () => null), ...Array.from({length:calendarioPagarDiasMes}, (_,i) => pagarCalendarioMes+"-"+String(i+1).padStart(2,"0"))];
+      })();
       function navegarCalendarioPagar(delta) { const d = new Date(calendarioPagarAno, calendarioPagarMesNumero - 1 + delta, 1); setPagarCalendarioMes(d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0")); setPagarCalendarioDiaSelecionado(""); }
       function abrirConsultaFinanceira(tipo) { if (tipo === "pagar") { setPagarDataIni(""); setPagarDataFim(""); setPagarDataIniInput(""); setPagarDataFimInput(""); setPagarTipoData("vencimento"); setPagarCategoriaId(""); setPagarSubcategoriaId(""); setPagarConsultaExecutada(false); setBatchPagarIds([]); setLancamentoTab("pagar"); } else { setReceberDataIni(""); setReceberDataFim(""); setReceberDataIniInput(""); setReceberDataFimInput(""); setReceberTipoData("vencimento"); setReceberCategoriaId(""); setReceberSubcategoriaId(""); setReceberConsultaExecutada(false); setBatchReceberIds([]); setLancamentoTab("receber"); } }
       function consultarContasFinanceiras(tipo) { if (tipo === "pagar") { if (pagarDataIniInput && pagarDataFimInput && pagarDataIniInput > pagarDataFimInput) return alert("A data inicial não pode ser maior que a data final."); setPagarDataIni(pagarDataIniInput); setPagarDataFim(pagarDataFimInput); setPagarConsultaExecutada(true); setBatchPagarIds([]); } else { if (receberDataIniInput && receberDataFimInput && receberDataIniInput > receberDataFimInput) return alert("A data inicial não pode ser maior que a data final."); setReceberDataIni(receberDataIniInput); setReceberDataFim(receberDataFimInput); setReceberConsultaExecutada(true); setBatchReceberIds([]); } }
@@ -7047,7 +7059,12 @@
                     h('button', { type: 'button', className: 'action-btn', onClick: () => navegarCalendarioPagar(-1), title: 'Mês anterior' }, '‹'),
                     h('input', { type: 'month', value: pagarCalendarioMes, onChange: e => { setPagarCalendarioMes(e.target.value); setPagarCalendarioDiaSelecionado(''); }, style: { width: 150 } }),
                     h('button', { type: 'button', className: 'action-btn', onClick: () => { setPagarCalendarioMes(currentMonth()); setPagarCalendarioDiaSelecionado(''); } }, 'Hoje'),
-                    h('button', { type: 'button', className: 'action-btn', onClick: () => navegarCalendarioPagar(1), title: 'Próximo mês' }, '›')
+                    h('button', { type: 'button', className: 'action-btn', onClick: () => navegarCalendarioPagar(1), title: 'Próximo mês' }, '›'),
+                    h('select', { value: pagarCalendarioModo, onChange: e => { setPagarCalendarioModo(e.target.value); if (e.target.value !== "mes" && !pagarCalendarioDiaSelecionado) setPagarCalendarioDiaSelecionado(pagarCalendarioMes+"-01"); }, style: { minWidth: 135, padding: '8px 10px', borderRadius: 6, border: '1px solid var(--line)', background: 'var(--card)' } },
+                      h('option', { value: 'dia' }, 'Visualizar: Dia'),
+                      h('option', { value: 'semana' }, 'Visualizar: Semana'),
+                      h('option', { value: 'mes' }, 'Visualizar: Mês')
+                    )
                   )
                 ),
                 h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 12 } },
@@ -7059,17 +7076,16 @@
                     h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(7,minmax(0,1fr))', gap: 6, marginBottom: 7 } },
                       ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'].map((nome, indice) => h('div', { key: nome, style: { textAlign: 'center', padding: '9px 2px', borderRadius: 8, fontSize: 11, fontWeight: 800, letterSpacing: '.04em', textTransform: 'uppercase', color: indice === 0 ? '#A33B48' : indice === 6 ? '#245B91' : 'var(--ink-soft)', background: indice === 0 ? '#FCE8EA' : indice === 6 ? '#E5F1FC' : 'var(--paper)', border: indice === 0 ? '1px solid #F2C4CA' : indice === 6 ? '1px solid #C4DDF4' : '1px solid var(--line)' } }, nome))
                     ),
-                    h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(7,minmax(0,1fr))', gap: 6 } },
-                      ...Array.from({ length: calendarioPagarInicioSemana }, (_,i) => h('div', { key: 'vazio-'+i, 'aria-hidden': true, style: { minHeight: 112 } })),
-                      ...Array.from({ length: calendarioPagarDiasMes }, (_,i) => {
-                        const dia = i + 1;
-                        const data = pagarCalendarioMes + '-' + String(dia).padStart(2,'0');
+                    h('div', { style: { display: 'grid', gridTemplateColumns: pagarCalendarioModo === 'dia' ? 'minmax(0,1fr)' : 'repeat(7,minmax(0,1fr))', gap: 6 } },
+                      ...calendarioPagarDatasVisiveis.map((data, i) => {
+                        if (!data) return h('div', { key: 'vazio-'+i, 'aria-hidden': true, style: { minHeight: 112 } });
+                        const dia = Number(data.slice(8,10));
                         const itens = calendarioPagarPorDia[data] || [];
                         const total = itens.reduce((s,p) => s + Number(p.valorParcela || 0), 0);
                         const selecionado = pagarCalendarioDiaSelecionado === data;
                         const diaSemana = new Date(data + 'T12:00:00').getDay();
                         const domingo = diaSemana === 0, sabado = diaSemana === 6;
-                        return h('button', { key: data, type: 'button', onClick: () => setPagarCalendarioDiaSelecionado(data), style: { minWidth: 0, minHeight: 112, padding: '9px 8px', borderRadius: 10, border: selecionado ? '2px solid var(--primary)' : domingo ? '1px solid #F0BFC6' : sabado ? '1px solid #BBD7F0' : '1px solid var(--line)', background: selecionado ? 'var(--paper)' : domingo ? '#FFF1F2' : sabado ? '#EFF7FF' : 'var(--card)', color: 'var(--ink)', boxShadow: domingo ? 'inset 0 3px 0 #D97783' : sabado ? 'inset 0 3px 0 #5B9BD5' : '0 1px 2px rgba(0,0,0,.04)', display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 5, cursor: 'pointer', textAlign: 'left' } },
+                        return h('button', { key: data, type: 'button', onClick: () => setPagarCalendarioDiaSelecionado(data), style: { minWidth: 0, minHeight: pagarCalendarioModo === 'dia' ? 180 : 112, gridColumn: pagarCalendarioModo === 'dia' ? '1 / -1' : undefined, padding: '9px 8px', borderRadius: 10, border: selecionado ? '2px solid var(--primary)' : domingo ? '1px solid #F0BFC6' : sabado ? '1px solid #BBD7F0' : '1px solid var(--line)', background: selecionado ? 'var(--paper)' : domingo ? '#FFF1F2' : sabado ? '#EFF7FF' : 'var(--card)', color: 'var(--ink)', boxShadow: domingo ? 'inset 0 3px 0 #D97783' : sabado ? 'inset 0 3px 0 #5B9BD5' : '0 1px 2px rgba(0,0,0,.04)', display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 5, cursor: 'pointer', textAlign: 'left' } },
                           h('span', { style: { fontSize: 16, fontWeight: 800, color: domingo ? '#A33B48' : sabado ? '#245B91' : 'var(--ink)' } }, dia),
                           h('span', { style: { fontSize: 10, fontWeight: 700, color: 'var(--ink-soft)' } }, itens.length ? itens.length + (itens.length === 1 ? ' TÍTULO' : ' TÍTULOS') : 'SEM VENCIMENTO'),
                           itens.length ? h('strong', { className: 'num', style: { fontSize: 11, color: '#9A5A16', overflowWrap: 'anywhere' } }, showMoney(total)) : h('span', { style: { fontSize: 10, color: 'var(--ink-soft)' } }, '—')
