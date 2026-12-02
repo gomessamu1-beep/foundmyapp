@@ -258,10 +258,10 @@
         const fmt=d=>d?d.split("-").reverse().join("/"):""; let assinatura="";
         if(comAssinaturas) assinatura='<section class="assinaturas"><div><hr><b>'+escaparHtmlAssinatura(contabAssinaturas.responsavelNome)+'</b><br>'+escaparHtmlAssinatura(contabAssinaturas.responsavelCargo||"Responsável")+'<br>CPF: '+escaparHtmlAssinatura(contabAssinaturas.responsavelCpf)+'</div><div><hr><b>'+escaparHtmlAssinatura(contabAssinaturas.contadorNome)+'</b><br>Contabilista<br>CPF: '+escaparHtmlAssinatura(contabAssinaturas.contadorCpf)+'<br>CRC: '+escaparHtmlAssinatura(contabAssinaturas.contadorCrc)+'</div></section>';
         const html=`<!doctype html><html><head><meta charset="utf-8"><title>Balancete de Verificação</title><style>
-          @page{size:A4 portrait;margin:10mm}
+          @page{size:A4 portrait;margin:42mm 10mm 10mm}
           *{box-sizing:border-box}
           body{font:10px Arial;color:#202a32;margin:0}
-          header{border-bottom:2px solid #244328;padding-bottom:8px;margin-bottom:10px;display:flex;justify-content:space-between;gap:10px;break-inside:avoid}
+          .cabecalho-pagina{background:#fff;z-index:10}header{border-bottom:2px solid #244328;padding-bottom:8px;margin-bottom:7px;display:flex;justify-content:space-between;gap:10px;break-inside:avoid}.cabecalho-pagina .faixa{margin-bottom:0}
           .marca{color:#54705a;font-weight:bold;letter-spacing:.7px;font-size:9px}
           .titulo{font-size:18px;color:#183b27;font-weight:bold;margin:3px 0}
           .meta{text-align:right;color:#56616a;line-height:1.5;font-size:9px}
@@ -281,8 +281,8 @@
           .assinaturas>div{width:42%;text-align:center;font-size:9px}
           .assinaturas hr{border:0;border-top:1px solid #222;margin-bottom:6px}
           .rodape{margin-top:12px;border-top:1px solid #ccd4cc;padding-top:5px;color:#778078;font-size:8px}
-          @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}}
-        </style></head><body><header><div><div class="marca">RELATÓRIOS CONTÁBEIS</div><div class="titulo">Balancete de Verificação</div><div>Demonstrativo de movimentação e saldos por conta contábil</div></div><div class="meta"><b>PERÍODO</b><br>${fmt(contabConsultaIni)} a ${fmt(contabConsultaFim)}<br>Emitido em ${new Date().toLocaleDateString("pt-BR")}</div></header><div class="faixa">Posição das contas contábeis · Valores expressos em R$</div>${tabela.outerHTML.replace('id="contab-balancete-tabela"','')}${assinatura}<div class="rodape">Documento gerado pelo módulo de Contabilidade</div><script>window.onload=function(){setTimeout(function(){window.print()},350)};<\\/script></body></html>`;
+          @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.cabecalho-pagina{position:fixed;top:-32mm;left:0;right:0;width:100%;}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}}
+        </style></head><body><div class="cabecalho-pagina"><header><div><div class="marca">RELATÓRIOS CONTÁBEIS</div><div class="titulo">Balancete de Verificação</div><div>Demonstrativo de movimentação e saldos por conta contábil</div></div><div class="meta"><b>PERÍODO</b><br>${fmt(contabConsultaIni)} a ${fmt(contabConsultaFim)}<br>Emitido em ${new Date().toLocaleDateString("pt-BR")}</div></header><div class="faixa">Posição das contas contábeis · Valores expressos em R$</div></div>${tabela.outerHTML.replace('id="contab-balancete-tabela"','')}${assinatura}<div class="rodape">Documento gerado pelo módulo de Contabilidade</div><script>window.onload=function(){setTimeout(function(){window.print()},350)};<\\/script></body></html>`;
         janela.document.open(); janela.document.write(html); janela.document.close(); setContabPdfModalAberto(false);
       }
       function contasElegiveisDRE() {
