@@ -647,6 +647,7 @@
       const [dataVencimento, setDataVencimento] = useState("");
       const [diaVencimentoRecorrente, setDiaVencimentoRecorrente] = useState(String(new Date().getDate()));
       const [diaEmissaoRecorrente, setDiaEmissaoRecorrente] = useState(String(new Date().getDate()));
+      const [valorRecorrenteInline, setValorRecorrenteInline] = useState(null);
       const [faturaMes, setFaturaMes] = useState(month);
       const [parcelas, setParcelas] = useState("1");
       const [parcelaAtual, setParcelaAtual] = useState("1");
@@ -4649,6 +4650,27 @@
         setPagamentoCartaoModal({open:false,id:null,dataBaixa:currentDate(),cartaoId:"",juros:"",parcelas:"1",competencia:currentMonth()});
         alert("Conta baixada e compra parcelada criada na fatura do cartão.");
       }
+      function salvarValorRecorrenteInline(p) {
+        const texto = String(valorRecorrenteInline?.valor || "").trim().replace(/\s/g, "").replace(/\./g, "").replace(",", ".");
+        const valor = Number(texto);
+        if (!texto || !Number.isFinite(valor) || valor <= 0) return alert("Informe um valor válido maior que zero.");
+        const numero = Number(p.index || 1);
+        updateContasPagar(prev => prev.map(item => item.id === p.id ? {
+          ...item,
+          ajustesParcelas: {
+            ...(item.ajustesParcelas || {}),
+            [String(numero)]: {
+              ...(item.ajustesParcelas?.[String(numero)] || {}),
+              valorParcela: valor,
+              valorParcelaBase: valor,
+              total: valor,
+              valorBase: valor
+            }
+          }
+        } : item));
+        setValorRecorrenteInline(null);
+      }
+
       async function executarBaixaIndividual(type, id, bancoId, dataBaixaStr, tipoMovimentacaoId) {
         const tituloPrevia = type === "pagar" ? contasPagar.find(p => String(p.id) === String(id)) : null;
         if (tituloPrevia?.ehPreviaFatura) return alert("A prévia da fatura não pode ser baixada. Feche a fatura para gerar o lançamento oficial.");
@@ -6853,7 +6875,8 @@
                       h('td', { style: { whiteSpace: 'nowrap', color: isBaixado ? '#065F46' : 'var(--ink-soft)', fontWeight: isBaixado ? 600 : 400 } }, p.dataBaixa ? formatDateBR(p.dataBaixa) : '-'),
                       h('td', { style: { whiteSpace: 'nowrap', width: '1%' } }, h('div', { style: { fontWeight: '500', whiteSpace: 'nowrap' } }, p.descricao), p.observacao && h('details', { style: { marginTop: 4, fontSize: 11, color: 'var(--ink-soft)' } }, h('summary', { style: { cursor: 'pointer', width: 'fit-content' } }, 'Exibir detalhes'), h('div', { style: { marginTop: 4, whiteSpace: 'normal' } }, `📝 ${p.observacao}`)), p.linkFatura && h('button', { type: 'button', className: 'action-btn', style: { padding: '2px 6px', fontSize: 10, marginTop: 6, display: 'inline-flex', gap: 4 }, onClick: () => { setLancamentoTab('cartao'); setMonth(p.linkFatura); } }, h(FileText, { size: 10 }), "Ver Fatura do Cartão")),
                       h('td', null, cat?.nome || '-'), h('td', null, sub?.nome || '-'), h('td', { className: 'right num', style: { whiteSpace: 'nowrap' } }, Number(p.acrescimo || 0) ? showMoney(p.acrescimo) : '-'), h('td', { className: 'right num', style: { whiteSpace: 'nowrap' } }, Number(p.desconto || 0) ? showMoney(p.desconto) : '-'), h('td', { className: 'center' }, h('span', { className: 'badge' }, p.recorrente ? 'Recorrente' : `${p.index}/${p.parcelas}`)),
-                      h('td', { className: 'center' }, h('div',{style:{display:'flex',flexDirection:'column',alignItems:'center',gap:3}},h('span', { className: `badge ${isBaixado ? 'baixado' : 'aberto'}`, style: isBaixado ? { background:'#D1FAE5', color:'#065F46', borderColor:'#A7F3D0', fontWeight:700 } : {} }, isPrevia ? 'Prévia' : (valorPendente ? 'Aguardando valor' : (isBaixado ? 'Baixado' : 'Aberto'))), valorPendente && h('span',{className:'badge',style:{fontSize:10,background:'#FFF7ED',color:'#9A3412',borderColor:'#FED7AA'}},'Informar valor'), isPrevia && h('span',{className:'badge',style:{fontSize:10,background:'#FEF3C7',color:'#92400E',borderColor:'#FDE68A'}},'Aguardando fechamento'),p.formaBaixa === 'CARTAO' && h('span',{className:'badge',style:{fontSize:10,background:'#FEF3C7',color:'#92400E',borderColor:'#FDE68A'}},'Pago com cartão'))),
+                      h('td', { className: 'center' }, h('div',{style:{display:'flex',flexDirection:'column',alignItems:'center',gap:3}},h('span', { className: `badge ${isBaixado ? 'baixado' : 'aberto'}`, style: isBaixado ? { background:'#D1FAE5', color:'#065F46', borderColor:'#A7F3D0', fontWeight:700 } : {} }, isPrevia ? 'Prévia' : (valorPendente ? 'Aguardando valor' : (isBaixado ? 'Baixado' : 'Aberto'))), valorPendente && h('button',{type:'button',onClick:()=>setValorRecorrenteInline({id:p.id,numero:Number(p.index||1),valor:''}),style:{border:0,background:'none',padding:0,color:'var(--primary)',textDecoration:'underline',cursor:'pointer',fontSize:11,fontWeight:600}},'Informar valor'),
+                        valorPendente && valorRecorrenteInline?.id === p.id && h('div',{style:{display:'flex',alignItems:'center',gap:4,marginTop:4}},h('input',{type:'text',inputMode:'decimal',autoFocus:true,placeholder:'0,00',value:valorRecorrenteInline.valor,onChange:e=>setValorRecorrenteInline(v=>({...v,valor:e.target.value})),onKeyDown:e=>{if(e.key==='Enter'){e.preventDefault();salvarValorRecorrenteInline(p);}if(e.key==='Escape')setValorRecorrenteInline(null);},style:{width:92,padding:'4px 6px',fontSize:12}}),h('button',{type:'button',className:'primary',style:{padding:'4px 7px',fontSize:11},onClick:()=>salvarValorRecorrenteInline(p)},'Salvar')), isPrevia && h('span',{className:'badge',style:{fontSize:10,background:'#FEF3C7',color:'#92400E',borderColor:'#FDE68A'}},'Aguardando fechamento'),p.formaBaixa === 'CARTAO' && h('span',{className:'badge',style:{fontSize:10,background:'#FEF3C7',color:'#92400E',borderColor:'#FDE68A'}},'Pago com cartão'))),
                       h('td', { className: 'right num' }, showMoney(p.valorParcela)), h('td', { className: 'right num' }, showMoney(p.recorrente ? p.valorParcela : p.total)),
                       h('td', { className: 'center' }, h('div', { style: { display: 'flex', gap: '6px', justifyContent: 'center' } }, 
                         !isBaixado && !isPrevia && !valorPendente ? h('button', { type: 'button', className: 'primary', style: { padding: '4px' }, onClick: () => setBaixaModal({ open: true, type: 'pagar', id: p.id, bancoId: contasBancarias[0]?.id || "", dataBaixa: currentDate(), tipoMovimentacaoId: "", acrescimo: Number(p.acrescimo || 0) ? Number(p.acrescimo).toFixed(2).replace('.', ',') : "", desconto: Number(p.desconto || 0) ? Number(p.desconto).toFixed(2).replace('.', ',') : "" }), title: 'Baixar Lançamento' }, h(CheckCircle, { size: 14 })) : isPrevia ? h('span',{style:{fontSize:10,color:'#92400E',fontWeight:600}},'Não baixável') : h('button', { type: 'button', className: 'danger', style: { padding: '4px' }, onClick: () => executarEstornoBaixa('pagar', p.id, p.dataBaixa), title: 'Estornar Baixa' }, h(RefreshCw, { size: 14 })),
