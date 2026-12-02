@@ -413,6 +413,7 @@
       const [mostrarLancamentosTerminando, setMostrarLancamentosTerminando] = useState(false);
       const [expandedCartaoDetailsIds, setExpandedCartaoDetailsIds] = useState([]);
       const [batchPagarIds, setBatchPagarIds] = useState([]);
+      const [negociacaoModal, setNegociacaoModal] = useState({ open:false, valorTotal:"", quantidade:"2", primeiroVencimento:"", categoriaId:"", subcategoriaId:"" });
       const [pagarConsultaExecutada, setPagarConsultaExecutada] = useState(false);
       const [pagarVisao, setPagarVisao] = useState("lancamentos");
       const [pagarCalendarioMes, setPagarCalendarioMes] = useState(currentMonth());
