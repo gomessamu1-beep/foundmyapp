@@ -4655,25 +4655,41 @@
         setPagamentoCartaoModal({open:false,id:null,dataBaixa:currentDate(),cartaoId:"",juros:"",parcelas:"1",competencia:currentMonth()});
         alert("Conta baixada e compra parcelada criada na fatura do cartão.");
       }
-      function salvarValorRecorrenteInline(p) {
-        const texto = String(valorRecorrenteInline?.valor || "").trim().replace(/\s/g, "").replace(/\./g, "").replace(",", ".");
+      async function salvarValorRecorrenteInline(p) {
+        const entrada = String(valorRecorrenteInline?.valor ?? "").trim().replace(/\s/g, "");
+        if (!entrada) return alert("Informe um valor válido maior que zero.");
+        // Aceita formatos brasileiros (1.234,56) e decimais com ponto (1234.56).
+        const texto = entrada.includes(",")
+          ? entrada.replace(/\./g, "").replace(",", ".")
+          : entrada;
         const valor = Number(texto);
-        if (!texto || !Number.isFinite(valor) || valor <= 0) return alert("Informe um valor válido maior que zero.");
-        const numero = Number(p.index || 1);
-        updateContasPagar(prev => prev.map(item => item.id === p.id ? {
-          ...item,
-          ajustesParcelas: {
-            ...(item.ajustesParcelas || {}),
-            [String(numero)]: {
-              ...(item.ajustesParcelas?.[String(numero)] || {}),
-              valorParcela: valor,
-              valorParcelaBase: valor,
-              total: valor,
-              valorBase: valor
+        if (!Number.isFinite(valor) || valor <= 0) return alert("Informe um valor válido maior que zero.");
+        const numero = Math.max(1, Number(valorRecorrenteInline?.numero || p.index || 1));
+        const chave = String(numero);
+        const atuais = Array.isArray(contasPagar) ? contasPagar : [];
+        const atualizado = atuais.map(item => {
+          if (String(item.id) !== String(p.id)) return item;
+          return {
+            ...item,
+            ajustesParcelas: {
+              ...(item.ajustesParcelas || {}),
+              [chave]: {
+                ...(item.ajustesParcelas?.[chave] || {}),
+                valorParcela: valor,
+                valorParcelaBase: valor,
+                total: valor,
+                valorBase: valor
+              }
             }
-          }
-        } : item));
+          };
+        });
+        if (!atualizado.some(item => String(item.id) === String(p.id))) {
+          return alert("Não foi possível localizar a despesa recorrente para salvar o valor.");
+        }
+        setContasPagar(atualizado);
+        await saveDataToSupabase(purchases, atualizado, contasReceber, cartoes, contasBancarias, categorias, deparaList, faturasFechadas, faturasBaixadas, diasFechados, mesesFechados);
         setValorRecorrenteInline(null);
+        alert("Valor da ocorrência salvo com sucesso.");
       }
 
       async function executarBaixaIndividual(type, id, bancoId, dataBaixaStr, tipoMovimentacaoId, occurrenceNumber) {
