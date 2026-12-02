@@ -635,6 +635,7 @@
       const [deparaError, setDeparaError] = useState("");
 
       const [descricao, setDescricao] = useState("");
+      const descricaoInputRef = useRef(null);
       const [observacao, setObservacao] = useState("");
       const [valorTotal, setValorTotal] = useState("");
       const [valorParcelaInput, setValorParcelaInput] = useState("");
@@ -2648,6 +2649,7 @@
         setSubcategoriaId("");
         setIsRecorrente(false);
         setFormSuccess("Lançamento salvo com sucesso! Pode inserir o próximo.");
+        setTimeout(() => { if (descricaoInputRef.current) { descricaoInputRef.current.focus(); descricaoInputRef.current.select(); } }, 80);
         setTimeout(() => setFormSuccess(""), 3000);
       }
 
@@ -7934,7 +7936,7 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
             h('div', { style: { display: 'flex', justifyContent: 'space-between', marginBottom: 12 } }, h('div', { style: { fontSize: 16, fontWeight: 'bold' } }, editingId ? "Editar Lançamento" : (lancamentoTab === "receber" ? "Nova Conta a Receber" : lancamentoTab === "pagar" ? "Nova Conta a Pagar" : "Novo Lançamento")), h('button', { type: 'button', className: 'icon', onClick: () => { setModalOpen(false); setFormSuccess(""); } }, h(XIcon))),
             h('form', { className: 'modal-form', onSubmit: handleSaveLancamento },
               
-              h('div', { className: 'field full' }, h('label', null, "Descrição *"), h('input', { type: 'text', value: descricao, onChange: e => setDescricao(e.target.value), required: true })),
+              h('div', { className: 'field full' }, h('label', null, "Descrição *"), h('input', { ref: descricaoInputRef, type: 'text', value: descricao, onChange: e => setDescricao(e.target.value), required: true })),
               h('div', { className: 'field full' }, h('label', null, "Observação (Opcional)"), h('input', { type: 'text', value: observacao, onChange: e => setObservacao(e.target.value), placeholder: 'Campo livre para detalhes adicionais' })),
               h('div', { className: 'field' }, h('label', null, (lancamentoTab === 'pagar' ? contasPagar.find(p => p.id === editingId)?.isLancamentoDireto : lancamentoTab === 'receber' ? contasReceber.find(p => p.id === editingId)?.isLancamentoDireto : false) ? 'Data da baixa *' : lancamentoTab === "cartao" ? "Data *" : "Data de emissão *"), h('input', { type: 'date', value: dataLancamento, onChange: e => setDataLancamento(e.target.value), required: true })),
               lancamentoTab !== "cartao" && h('div', { className: 'field' }, h('label', null, "Data de vencimento"), h('input', { type: 'date', value: dataVencimento, onChange: e => setDataVencimento(e.target.value) })), 
