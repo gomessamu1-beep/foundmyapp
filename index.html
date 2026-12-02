@@ -245,7 +245,7 @@
       const [contabDreConfiguracaoAberta, setContabDreConfiguracaoAberta] = useState(false);
       function chaveAssinaturasContabeis() { return "foundmyapp-contab-assinaturas-" + (session?.user?.id || "default"); }
       function carregarAssinaturasContabeis() {
-    h(ChevronDown, { size: 14 }), h(ChevronDown, { size: 14 }),     try { const salvo=localStorage.getItem(chaveAssinaturasContabeis()); if(salvo) setContabAssinaturas({...contabAssinaturas,...JSON.parse(salvo)}); } catch(e) { console.warn("Assinaturas contábeis:",e); }
+        try { const salvo=localStorage.getItem(chaveAssinaturasContabeis()); if(salvo) setContabAssinaturas({...contabAssinaturas,...JSON.parse(salvo)}); } catch(e) { console.warn("Assinaturas contábeis:",e); }
       }
       function salvarAssinaturasContabeis() {
         if(!contabAssinaturas.responsavelNome.trim() && !contabAssinaturas.contadorNome.trim()) return alert("Informe ao menos o nome do responsável ou do contabilista.");
@@ -341,8 +341,8 @@
 
       const [relFiltroDataIniInput, setRelFiltroDataIniInput] = useState("");
       const [relFiltroDataFimInput, setRelFiltroDataFimInput] = useState("");
-      const [relFiltroBaixaIniInput, setRelFiltroBai h(ChevronDown, { size: 14 }),xaIniInput] = useState("");
-   h(ChevronDown, { size: 14 }),    const [relFiltroBaixaFimInput, setRelFiltroBaixaFimInput] = useState("");
+      const [relFiltroBaixaIniInput, setRelFiltroBaixaIniInput] = useState("");
+      const [relFiltroBaixaFimInput, setRelFiltroBaixaFimInput] = useState("");
       const [relFiltroStatusInput, setRelFiltroStatusInput] = useState("todos");
 
       const [relFiltroDataIni, setRelFiltroDataIni] = useState("");
@@ -785,9 +785,9 @@
         }
       }
 
-      function executarAcaoAssistent h(FileText, { size: 14 }),e() {
+      function executarAcaoAssistente() {
         const acao = assistantPendingAction;
-        i h(FileText, { size: 14 }),f (!acao) return;
+        if (!acao) return;
         const tipo = String(acao.action_type || "");
         if (!["create_payable", "create_receivable"].includes(tipo)) {
           alert("Essa ação ainda não está disponível para execução automática.");
@@ -813,19 +813,19 @@
           return;
         }
         const registro = {
-          id: uid(), descricao, observacao: String(acao.observation || "").tri h(CheckCircle, { size: 14 }),m(),
-          total: valor, valorBase: valor, valorParcela: valor, valorParcelaBase: v h(CheckCircle, { size: 14 }),alor,
+          id: uid(), descricao, observacao: String(acao.observation || "").trim(),
+          total: valor, valorBase: valor, valorParcela: valor, valorParcelaBase: valor,
           acrescimo: 0, desconto: 0, dataCompra: data, dataVencimento: data,
           parcelas: 1, parcelaInicial: 1, inicio: competencia, recorrente: false,
           cartaoId: null, categoriaId: categoria.id,
           subcategoriaId: categoria.isTransferencia ? null : subcategoria.id,
-          status: "Em aberto", bancoBaixaId: null, dataBaixa h(RefreshCw, { size: 14 }),: null,
+          status: "Em aberto", bancoBaixaId: null, dataBaixa: null,
           criadoEm: Date.now(), origem: tipo === "create_payable" ? "CONTAS A PAGAR" : "CONTAS A RECEBER"
-    h(RotateCcw, { size: 14 }),     };
+        };
         if (tipo === "create_payable") updateContasPagar(prev => [...prev, registro]);
         else updateContasReceber(prev => [...prev, registro]);
-        setAssistantMessages(prev => [...prev, { role: "assistant", text: "Lançamento inclu h(Trash2, { size: 14 }),ído em " + (tipo === "create_payable" ? "Contas a Pagar" : "Contas a Receber") + ": " + descricao + " — " + formatBRL(valor) + "." }]);
-        s h(Trash2, { size: 14 }),etAssistantPendingAction(null);
+        setAssistantMessages(prev => [...prev, { role: "assistant", text: "Lançamento incluído em " + (tipo === "create_payable" ? "Contas a Pagar" : "Contas a Receber") + ": " + descricao + " — " + formatBRL(valor) + "." }]);
+        setAssistantPendingAction(null);
       }
 
 
@@ -1179,7 +1179,7 @@
           if (error) throw error;
           setConferenciaFaturas(prev => prev.filter(x => String(x.id) !== String(fatura.id)));
           setConferenciaSelecionada(prev => prev && String(prev.id) === String(fatura.id) ? null : prev);
-        } catch (error) h(Save, { size: 14 }), {
+        } catch (error) {
           console.error("[FoundMyApp] Erro ao excluir fatura arquivada:", error);
           setConferenciaErro("Não foi possível excluir a fatura: " + (error?.message || "erro desconhecido"));
         } finally {
@@ -1399,11 +1399,11 @@
         };
       }
       function renderResumoCompletoConferencia(resumo) {
-        const dinheiro = valor => Number(valor || 0).toLocaleString('pt-BR', { style: 'currency', c h(ChevronDown, { size: 14 }),urrency: 'BRL' });
+        const dinheiro = valor => Number(valor || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
         const campos = [
           ['Registros', resumo.quantidade, true],
           ['Conferidos', resumo.quantidadeConferidos, true],
-          ['Valor conferido', resumo.c h(CalendarDays, { size: 14 }),onferido],
+          ['Valor conferido', resumo.conferido],
           ['Ignorados', resumo.quantidadeIgnorados, true],
           ['Valor ignorado', resumo.ignorado],
           ['Não conferidos', resumo.quantidadePendentes, true],
@@ -1589,15 +1589,15 @@
           const da = a.dataCompra || "";
           const db = b.dataCompra || "";
           return da.localeCompare(db) || a.valorParcela - b.valorParcela;
-      h(CheckCircle, { size: 14 }),   });
+        });
         return mapped;
       }, [contasReceber, month, faturaOrdem]);
 
-      const terminandoCartao = useMemo(() => installmentsForMonth.filter(p => !p.recorrente && p.index === p.parcelas && p.parcelas > 1), [install h(CheckCircle, { size: 14 }),mentsForMonth]);
+      const terminandoCartao = useMemo(() => installmentsForMonth.filter(p => !p.recorrente && p.index === p.parcelas && p.parcelas > 1), [installmentsForMonth]);
       const terminandoPagar = useMemo(() => contasPagarForMonth.filter(p => !p.recorrente && p.index === p.parcelas && p.parcelas > 1), [contasPagarForMonth]);
-      const terminandoReceber = useMemo(() => cont h(CheckCircle, { size: 14 }),asReceberForMonth.filter(p => !p.recorrente && p.index === p.parcelas && p.parcelas > 1), [contasReceberForMonth]);
+      const terminandoReceber = useMemo(() => contasReceberForMonth.filter(p => !p.recorrente && p.index === p.parcelas && p.parcelas > 1), [contasReceberForMonth]);
 
-      const contasPagarConsulta = useMemo(() => contasPagar.filter(p => !p.isLancamentoDireto).map(p => { if (p.parcelaIndividual) return h(CheckCircle, { size: 14 }), { ...p, index: Number(p.numeroParcelaOriginal || 1), parcelas: Number(p.totalParcelasOriginal || 1), valorParcela: Nu h(CheckCircle, { size: 14 }),mber(p.valorParcela || p.total || 0) }; const parcelaAtual = p.recorrente ? Math.max(1, monthDiff(p.inicio, month) + 1) : Math.max(1, Number(p.parcelaInicial || 1)); const valores = splitInstallments(Number(p.total || 0), Math.max(1, Number(p.parcelas || 1))); const ajusteRecorrencia h(CheckCircle, { size: 14 }), = p.recorrente ? (p.ajustesParcelas?.[String(parcelaAtual)] || {}) : {}; const valorAtual = p.recorrente ? (ajusteRecorrencia.valorParcela != null ? Number(ajusteRecorrencia.valorParcela) : (p.valorEmAbertoMensal ? 0 : Number(p.valorParcela || p.total || 0))) : Number(p.valorParcela || valores[parcelaAtual - 1] || p.total); const dataEmissaoAtual = p.dataCompra; const dataVencimentoAtual = p.recorrente && p.diaVencimentoRecorrente ? adicionarMesesDataISO(String(p.inicio || month) + "-" + String(p.diaVencimentoRecorrente).padStart(2,"0"), parcelaAtual - 1) : p.dataVencimento; return { ...p, ...ajusteRecorrencia, status: ajusteRecorrencia.status || (p.recorrente ? "Em aberto" : p.status || "Em aberto"), dataBaixa: ajusteRecorrencia.dataBaixa || (p.recorrente ? null : p.dataBaixa || null), bancoBaixaId: ajusteRecorrencia.bancoBaixaId || (p.recorrente ? null : p.bancoBaixaId || null), index: parcelaAtual, dataCompra: dataEmissaoAtual, dataVencimento: dataVencimentoAtual, valorParcela: valorAtual }; }).filter(p => { const d = pagarTipoData === "emissao" ? (p.dataCompra || "") : (p.dataVencimento || p.dataCompra || ""); return (!pagarDataIni || d >= pagarDataIni) && (!pagarDataFim || d <= pagarDataFim) && (!pagarCategoriaId || p.categoriaId === pagarCategoriaId) && (!pagarSubcategoriaId || p.subcategoriaId === pagarSubcategoriaId) && (pagarStatusFiltro === "todos" || (pagarStatusFiltro === "baixados" ? String(p.status || "").toLocaleLowerCase("pt-BR").includes("baixad") : !String(p.status || "").toLocaleLowerCase("pt-BR").includes("baixad"))) && (!pagarBuscaGeral.trim() || (() => { const termo = pagarBuscaGeral.trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); const cat = getCategoria(p.categoriaId); const sub = getSubcategoria(p.categoriaId, p.subcategoriaId); const vals = [p.descricao,p.observacao,cat?.nome,sub?.nome,p.status,p.dataCompra,p.dataVencimento,p.valorParcela,p.total,p.acrescimo,p.desconto,Number(p.valorParcela||0).toFixed(2),Number(p.valorParcela||0).toFixed(2).replace('.',','),Number(p.total||0).toFixed(2),Number(p.total||0).toFixed(2).replace('.',',')]; return vals.some(v => String(v ?? '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(termo)); })()); }).sort((a,b) => { const da = pagarTipoData === "emissao" ? (a.dataCompra || "") : (a.dataVencimento || a.dataCompra || ""); const db = pagarTipoData === "emissao" ? (b.dataCompra || "") : (b.dataVencimento || b.dataCompra || ""); return da.localeCompare(db); }), [contasPagar, month, pagarDataIni, pagarDataFim, pagarTipoData, pagarCategoriaId, pagarSubcategoriaId, pagarStatusFiltro, pagarBuscaGeral, faturaOrdem]);
+      const contasPagarConsulta = useMemo(() => contasPagar.filter(p => !p.isLancamentoDireto).map(p => { if (p.parcelaIndividual) return { ...p, index: Number(p.numeroParcelaOriginal || 1), parcelas: Number(p.totalParcelasOriginal || 1), valorParcela: Number(p.valorParcela || p.total || 0) }; const parcelaAtual = p.recorrente ? Math.max(1, monthDiff(p.inicio, month) + 1) : Math.max(1, Number(p.parcelaInicial || 1)); const valores = splitInstallments(Number(p.total || 0), Math.max(1, Number(p.parcelas || 1))); const ajusteRecorrencia = p.recorrente ? (p.ajustesParcelas?.[String(parcelaAtual)] || {}) : {}; const valorAtual = p.recorrente ? (ajusteRecorrencia.valorParcela != null ? Number(ajusteRecorrencia.valorParcela) : (p.valorEmAbertoMensal ? 0 : Number(p.valorParcela || p.total || 0))) : Number(p.valorParcela || valores[parcelaAtual - 1] || p.total); const dataEmissaoAtual = p.dataCompra; const dataVencimentoAtual = p.recorrente && p.diaVencimentoRecorrente ? adicionarMesesDataISO(String(p.inicio || month) + "-" + String(p.diaVencimentoRecorrente).padStart(2,"0"), parcelaAtual - 1) : p.dataVencimento; return { ...p, ...ajusteRecorrencia, status: ajusteRecorrencia.status || (p.recorrente ? "Em aberto" : p.status || "Em aberto"), dataBaixa: ajusteRecorrencia.dataBaixa || (p.recorrente ? null : p.dataBaixa || null), bancoBaixaId: ajusteRecorrencia.bancoBaixaId || (p.recorrente ? null : p.bancoBaixaId || null), index: parcelaAtual, dataCompra: dataEmissaoAtual, dataVencimento: dataVencimentoAtual, valorParcela: valorAtual }; }).filter(p => { const d = pagarTipoData === "emissao" ? (p.dataCompra || "") : (p.dataVencimento || p.dataCompra || ""); return (!pagarDataIni || d >= pagarDataIni) && (!pagarDataFim || d <= pagarDataFim) && (!pagarCategoriaId || p.categoriaId === pagarCategoriaId) && (!pagarSubcategoriaId || p.subcategoriaId === pagarSubcategoriaId) && (pagarStatusFiltro === "todos" || (pagarStatusFiltro === "baixados" ? String(p.status || "").toLocaleLowerCase("pt-BR").includes("baixad") : !String(p.status || "").toLocaleLowerCase("pt-BR").includes("baixad"))) && (!pagarBuscaGeral.trim() || (() => { const termo = pagarBuscaGeral.trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); const cat = getCategoria(p.categoriaId); const sub = getSubcategoria(p.categoriaId, p.subcategoriaId); const vals = [p.descricao,p.observacao,cat?.nome,sub?.nome,p.status,p.dataCompra,p.dataVencimento,p.valorParcela,p.total,p.acrescimo,p.desconto,Number(p.valorParcela||0).toFixed(2),Number(p.valorParcela||0).toFixed(2).replace('.',','),Number(p.total||0).toFixed(2),Number(p.total||0).toFixed(2).replace('.',',')]; return vals.some(v => String(v ?? '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(termo)); })()); }).sort((a,b) => { const da = pagarTipoData === "emissao" ? (a.dataCompra || "") : (a.dataVencimento || a.dataCompra || ""); const db = pagarTipoData === "emissao" ? (b.dataCompra || "") : (b.dataVencimento || b.dataCompra || ""); return da.localeCompare(db); }), [contasPagar, month, pagarDataIni, pagarDataFim, pagarTipoData, pagarCategoriaId, pagarSubcategoriaId, pagarStatusFiltro, pagarBuscaGeral, faturaOrdem]);
       const contasReceberConsulta = useMemo(() => contasReceber.filter(p => !p.isLancamentoDireto).map(p => { const parcelaAtual = Math.max(1, Number(p.parcelaInicial || 1)); const valores = splitInstallments(Number(p.total || 0), Math.max(1, Number(p.parcelas || 1))); return { ...p, index: parcelaAtual, valorParcela: Number(p.recorrente ? (p.valorParcela || p.total) : (p.valorParcela || valores[parcelaAtual - 1] || p.total)) }; }).filter(p => { const d = receberTipoData === "emissao" ? (p.dataCompra || "") : (p.dataVencimento || p.dataCompra || ""); return (!receberDataIni || d >= receberDataIni) && (!receberDataFim || d <= receberDataFim) && (!receberCategoriaId || p.categoriaId === receberCategoriaId) && (!receberSubcategoriaId || p.subcategoriaId === receberSubcategoriaId) && (!receberBuscaGeral.trim() || (() => { const termo = receberBuscaGeral.trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); const cat = getCategoria(p.categoriaId); const sub = getSubcategoria(p.categoriaId, p.subcategoriaId); const vals = [p.descricao,p.observacao,cat?.nome,sub?.nome,p.status,p.dataCompra,p.dataVencimento,p.valorParcela,p.total,p.acrescimo,p.desconto,Number(p.valorParcela||0).toFixed(2),Number(p.valorParcela||0).toFixed(2).replace('.',','),Number(p.total||0).toFixed(2),Number(p.total||0).toFixed(2).replace('.',',')]; return vals.some(v => String(v ?? '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(termo)); })()); }).sort((a,b) => { const da = receberTipoData === "emissao" ? (a.dataCompra || "") : (a.dataVencimento || a.dataCompra || ""); const db = receberTipoData === "emissao" ? (b.dataCompra || "") : (b.dataVencimento || b.dataCompra || ""); return da.localeCompare(db); }), [contasReceber, receberDataIni, receberDataFim, receberTipoData, receberCategoriaId, receberSubcategoriaId, receberBuscaGeral, faturaOrdem]);
       const calendarioPagarItens = useMemo(() => {
         const itens = [];
@@ -1645,12 +1645,12 @@
           if (p.canceladoEm && pagarCalendarioMes >= String(p.canceladoEm).slice(0, 7)) return;
           if (Array.isArray(p.mesesExcluidos) && p.mesesExcluidos.includes(pagarCalendarioMes)) return;
 
-       h(CheckCircle, { size: 14 }),    if (!p.recorrente && quantidadeParcelas === 1) {
+          if (!p.recorrente && quantidadeParcelas === 1) {
             if (mesVencimentoBase === pagarCalendarioMes) {
               itens.push({ ...p, dataCalendario: vencimentoBase, index: parcelaInicial, parcelas: 1, valorParcela: Number(p.valorParcela ?? p.total ?? 0) });
             }
             return;
-          h(CheckCircle, { size: 14 }), }
+          }
 
           if (!p.recorrente && idx >= quantidadeParcelas - parcelaInicial + 1) return;
           const numeroParcela = parcelaInicial + idx;
