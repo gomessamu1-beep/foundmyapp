@@ -1621,7 +1621,7 @@
         (Array.isArray(contasPagar) ? contasPagar : []).forEach(p => {
           if (!p) return;
           const status = String(p.status || "Em aberto").trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-          if (/baixad|pago|quitad|liquidado|cancelad|estornad/.test(status)) return;
+          if (p.negociadoOriginal || /baixad|pago|quitad|liquidado|cancelad|estornad/.test(status)) return;
 
           // A data de vencimento é a referência do calendário; a emissão só é usada como último recurso.
           const vencimentoBase = normalizarDataCalendario(p.dataVencimento) ||
@@ -7041,41 +7041,52 @@
                 )
               ),
               pagarVisao === "calendario" && h(React.Fragment, null,
-                h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 } },
-                  h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+                h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16, padding: '10px 14px', background: '#F2EFE9', borderRadius: 6, border: '1px solid var(--line)' } },
+                  h('strong', { style: { fontSize: 16 } }, 'Calendário de Contas a Pagar'),
+                  h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
                     h('button', { type: 'button', className: 'action-btn', onClick: () => navegarCalendarioPagar(-1), title: 'Mês anterior' }, '‹'),
-                    h('strong', { style: { fontSize: 18, textTransform: 'capitalize' } }, calendarioPagarPrimeiroDia.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })),
-                    h('button', { type: 'button', className: 'action-btn', onClick: () => navegarCalendarioPagar(1), title: 'Próximo mês' }, '›'),
-                    h('button', { type: 'button', className: 'action-btn', onClick: () => { setPagarCalendarioMes(currentMonth()); setPagarCalendarioDiaSelecionado(""); } }, 'Hoje')
-                  ),
-                  h('div', { style: { fontSize: 13, color: 'var(--ink-soft)' } }, calendarioPagarItens.length + ' conta(s) em aberto no mês')
+                    h('input', { type: 'month', value: pagarCalendarioMes, onChange: e => { setPagarCalendarioMes(e.target.value); setPagarCalendarioDiaSelecionado(''); }, style: { width: 150 } }),
+                    h('button', { type: 'button', className: 'action-btn', onClick: () => { setPagarCalendarioMes(currentMonth()); setPagarCalendarioDiaSelecionado(''); } }, 'Hoje'),
+                    h('button', { type: 'button', className: 'action-btn', onClick: () => navegarCalendarioPagar(1), title: 'Próximo mês' }, '›')
+                  )
                 ),
-                h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(7,minmax(0,1fr))', gap: 6 } },
-                  ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map((d, indice) => h('div', { key: d, style: { textAlign: 'center', fontWeight: 800, fontSize: 12, padding: '9px 2px', borderRadius: 8, color: indice === 0 ? '#A33B48' : indice === 6 ? '#245B91' : 'var(--ink-soft)', background: indice === 0 ? '#FCE8EA' : indice === 6 ? '#E5F1FC' : 'var(--paper)', border: indice === 0 ? '1px solid #F2C4CA' : indice === 6 ? '1px solid #C4DDF4' : '1px solid var(--line)' } }, d)),
-                  Array.from({ length: calendarioPagarInicioSemana }, (_,i) => h('div', { key: 'vazio-'+i, style: { minHeight: 76 } })),
-                  Array.from({ length: calendarioPagarDiasMes }, (_,i) => {
-                    const dia = i + 1;
-                    const data = pagarCalendarioMes + '-' + String(dia).padStart(2,'0');
-                    const itens = calendarioPagarPorDia[data] || [];
-                    const total = itens.reduce((s,p) => s + Number(p.valorParcela || 0), 0);
-                    const selecionado = pagarCalendarioDiaSelecionado === data;
-                    const diaSemana = new Date(data + 'T12:00:00').getDay();
-                    const corDomingo = diaSemana === 0, corSabado = diaSemana === 6;
-                    return h('button', { key: data, type: 'button', onClick: () => setPagarCalendarioDiaSelecionado(data), style: { minWidth: 0, minHeight: 92, padding: '7px 4px', border: selecionado ? '2px solid var(--primary)' : corDomingo ? '1px solid #F0BFC6' : corSabado ? '1px solid #BBD7F0' : '1px solid var(--line)', borderRadius: 9, background: selecionado ? 'var(--paper)' : corDomingo ? '#FFF1F2' : corSabado ? '#EFF7FF' : 'var(--surface)', color: 'var(--ink)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', gap: 4, cursor: 'pointer', boxShadow: corDomingo ? 'inset 0 3px 0 #D97783' : corSabado ? 'inset 0 3px 0 #5B9BD5' : 'none' } },
-                      h('span', { style: { fontWeight: 800, fontSize: 14, color: corDomingo ? '#A33B48' : corSabado ? '#245B91' : 'var(--ink)' } }, dia),
-                      itens.length > 0 ? h(React.Fragment, null, h('span', { style: { fontSize: 10, fontWeight: 800, color: '#9A5A16', lineHeight: 1.2 } }, itens.length + (itens.length === 1 ? ' vencimento' : ' vencimentos')), h('span', { style: { fontSize: 10, fontWeight: 800, lineHeight: 1.2, textAlign: 'center' } }, showMoney(total))) : h('span', { style: { fontSize: 10, color: 'var(--ink-soft)' } }, '—')
-                    );
-                  })
+                h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 12 } },
+                  h('strong', { style: { fontSize: 16, textTransform: 'capitalize' } }, calendarioPagarPrimeiroDia.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })),
+                  h('span', { style: { fontSize: 13, color: 'var(--ink-soft)' } }, calendarioPagarItens.length + ' título(s) em aberto neste mês • ' + showMoney(calendarioPagarItens.reduce((s,p) => s + Number(p.valorParcela || 0), 0)))
+                ),
+                h('div', { style: { marginBottom: 24, overflowX: 'auto', paddingBottom: 6 } },
+                  h('div', { style: { minWidth: 700 } },
+                    h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(7,minmax(0,1fr))', gap: 6, marginBottom: 7 } },
+                      ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'].map((nome, indice) => h('div', { key: nome, style: { textAlign: 'center', padding: '9px 2px', borderRadius: 8, fontSize: 11, fontWeight: 800, letterSpacing: '.04em', textTransform: 'uppercase', color: indice === 0 ? '#A33B48' : indice === 6 ? '#245B91' : 'var(--ink-soft)', background: indice === 0 ? '#FCE8EA' : indice === 6 ? '#E5F1FC' : 'var(--paper)', border: indice === 0 ? '1px solid #F2C4CA' : indice === 6 ? '1px solid #C4DDF4' : '1px solid var(--line)' } }, nome))
+                    ),
+                    h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(7,minmax(0,1fr))', gap: 6 } },
+                      ...Array.from({ length: calendarioPagarInicioSemana }, (_,i) => h('div', { key: 'vazio-'+i, 'aria-hidden': true, style: { minHeight: 112 } })),
+                      ...Array.from({ length: calendarioPagarDiasMes }, (_,i) => {
+                        const dia = i + 1;
+                        const data = pagarCalendarioMes + '-' + String(dia).padStart(2,'0');
+                        const itens = calendarioPagarPorDia[data] || [];
+                        const total = itens.reduce((s,p) => s + Number(p.valorParcela || 0), 0);
+                        const selecionado = pagarCalendarioDiaSelecionado === data;
+                        const diaSemana = new Date(data + 'T12:00:00').getDay();
+                        const domingo = diaSemana === 0, sabado = diaSemana === 6;
+                        return h('button', { key: data, type: 'button', onClick: () => setPagarCalendarioDiaSelecionado(data), style: { minWidth: 0, minHeight: 112, padding: '9px 8px', borderRadius: 10, border: selecionado ? '2px solid var(--primary)' : domingo ? '1px solid #F0BFC6' : sabado ? '1px solid #BBD7F0' : '1px solid var(--line)', background: selecionado ? 'var(--paper)' : domingo ? '#FFF1F2' : sabado ? '#EFF7FF' : 'var(--card)', color: 'var(--ink)', boxShadow: domingo ? 'inset 0 3px 0 #D97783' : sabado ? 'inset 0 3px 0 #5B9BD5' : '0 1px 2px rgba(0,0,0,.04)', display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 5, cursor: 'pointer', textAlign: 'left' } },
+                          h('span', { style: { fontSize: 16, fontWeight: 800, color: domingo ? '#A33B48' : sabado ? '#245B91' : 'var(--ink)' } }, dia),
+                          h('span', { style: { fontSize: 10, fontWeight: 700, color: 'var(--ink-soft)' } }, itens.length ? itens.length + (itens.length === 1 ? ' TÍTULO' : ' TÍTULOS') : 'SEM VENCIMENTO'),
+                          itens.length ? h('strong', { className: 'num', style: { fontSize: 11, color: '#9A5A16', overflowWrap: 'anywhere' } }, showMoney(total)) : h('span', { style: { fontSize: 10, color: 'var(--ink-soft)' } }, '—')
+                        );
+                      })
+                    )
+                  )
                 ),
                 pagarCalendarioDiaSelecionado && h('div', { style: { marginTop: 18, border: '1px solid var(--line)', borderRadius: 8, overflow: 'hidden' } },
-                  h('div', { style: { padding: '11px 14px', background: 'var(--paper)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
-                    h('strong', null, 'Contas com vencimento em ' + formatDateBR(pagarCalendarioDiaSelecionado)),
+                  h('div', { style: { padding: '11px 14px', background: '#F2EFE9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 } },
+                    h('strong', null, 'Títulos em aberto com vencimento em ' + formatDateBR(pagarCalendarioDiaSelecionado)),
                     h('strong', { className: 'num' }, showMoney(calendarioPagarSelecionados.reduce((s,p) => s + Number(p.valorParcela || 0), 0)))
                   ),
-                  calendarioPagarSelecionados.length ? h('div', null, calendarioPagarSelecionados.map(p => h('button', { key: p.id, type: 'button', onClick: () => { setPagarDataIni(''); setPagarDataFim(''); setPagarCategoriaId(''); setPagarSubcategoriaId(''); setPagarBuscaGeral(p.descricao || ''); setPagarConsultaExecutada(true); setPagarVisao('lancamentos'); setLancamentoTab('pagar'); }, style: { display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '11px 14px', border: 0, borderTop: '1px solid var(--line)', background: 'transparent', color: 'var(--ink)', textAlign: 'left', cursor: 'pointer' } },
+                  calendarioPagarSelecionados.length ? h('div', null, calendarioPagarSelecionados.map(p => h('button', { key: p.id + '-' + p.index, type: 'button', onClick: () => { setPagarDataIni(''); setPagarDataFim(''); setPagarDataIniInput(''); setPagarDataFimInput(''); setPagarCategoriaId(''); setPagarSubcategoriaId(''); setPagarBuscaGeral(p.descricao || ''); setPagarConsultaExecutada(true); setPagarVisao('lancamentos'); setLancamentoTab('pagar'); }, style: { display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '11px 14px', border: 0, borderTop: '1px solid var(--line)', background: 'transparent', color: 'var(--ink)', textAlign: 'left', cursor: 'pointer' } },
                     h('span', { style: { minWidth: 0 } }, h('strong', { style: { display: 'block' } }, p.descricao || 'Sem descrição'), h('span', { style: { fontSize: 11, color: 'var(--ink-soft)' } }, (p.recorrente ? 'Recorrente' : 'Parcela ' + p.index + '/' + p.parcelas) + ' • ' + (p.status || 'Em aberto'))),
                     h('strong', { className: 'num', style: { whiteSpace: 'nowrap' } }, showMoney(p.valorParcela))
-                  ))) : h('div', { style: { padding: 16, color: 'var(--ink-soft)', textAlign: 'center' } }, 'Não há contas em aberto com vencimento neste dia.')
+                  ))) : h('div', { style: { padding: 16, color: 'var(--ink-soft)', textAlign: 'center' } }, 'Não há títulos em aberto com vencimento neste dia.')
                 )
               )
               ),
