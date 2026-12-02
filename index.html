@@ -8209,6 +8209,26 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
           )
         ),
 
+        negociacaoModal.open && h('div', { className:'modal-overlay', style:{zIndex:10020} },
+          h('div',{className:'modal-content',onClick:e=>e.stopPropagation(),style:{maxWidth:560,width:'100%'}},
+            h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,marginBottom:12}},
+              h('div',{style:{fontSize:18,fontWeight:800}},'Negociação de Contas a Pagar'),
+              h('button',{type:'button',className:'action-btn',onClick:()=>setNegociacaoModal(v=>({...v,open:false}))},'Fechar')),
+            h('div',{style:{padding:12,borderRadius:8,background:'var(--paper)',marginBottom:14,fontSize:13}},
+              h('div',null,'Títulos selecionados: ',h('strong',null,String(contasPagarConsulta.filter(p=>batchPagarIds.some(id=>String(id)===String(p.id))).length))),
+              h('div',null,'Valor original: ',h('strong',null,formatBRL(contasPagarConsulta.filter(p=>batchPagarIds.some(id=>String(id)===String(p.id))).reduce((s,p)=>s+Number(p.valorParcela??p.total??0),0)))),
+              h('div',{style:{fontSize:11,color:'var(--ink-soft)',marginTop:4}},'O valor negociado será dividido em parcelas. A diferença em relação ao valor original será registrada como acréscimo ou desconto.')),
+            h('form',{onSubmit:confirmarNegociacaoPagar,style:{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:12}},
+              h('label',{style:{display:'flex',flexDirection:'column',gap:5,fontSize:12,fontWeight:700}},'Valor total negociado (R$)',h('input',{required:true,inputMode:'decimal',value:negociacaoModal.valorTotal,onChange:e=>setNegociacaoModal(v=>({...v,valorTotal:e.target.value})),placeholder:'0,00'})),
+              h('label',{style:{display:'flex',flexDirection:'column',gap:5,fontSize:12,fontWeight:700}},'Quantidade de parcelas',h('input',{required:true,type:'number',min:1,max:60,step:1,value:negociacaoModal.quantidade,onChange:e=>setNegociacaoModal(v=>({...v,quantidade:e.target.value}))})),
+              h('label',{style:{display:'flex',flexDirection:'column',gap:5,fontSize:12,fontWeight:700}},'Primeiro vencimento',h('input',{required:true,type:'date',value:negociacaoModal.primeiroVencimento,onChange:e=>setNegociacaoModal(v=>({...v,primeiroVencimento:e.target.value}))})),
+              h('label',{style:{display:'flex',flexDirection:'column',gap:5,fontSize:12,fontWeight:700}},'Categoria',h('select',{required:true,value:negociacaoModal.categoriaId,onChange:e=>setNegociacaoModal(v=>({...v,categoriaId:e.target.value,subcategoriaId:''}))},h('option',{value:''},'Selecione'),categorias.filter(c=>c.tipo==='despesa').map(c=>h('option',{key:c.id,value:c.id},c.nome)))),
+              !getCategoria(negociacaoModal.categoriaId)?.isTransferencia && h('label',{style:{display:'flex',flexDirection:'column',gap:5,fontSize:12,fontWeight:700}},'Subcategoria',h('select',{required:true,value:negociacaoModal.subcategoriaId,onChange:e=>setNegociacaoModal(v=>({...v,subcategoriaId:e.target.value}))},h('option',{value:''},'Selecione'),(getCategoria(negociacaoModal.categoriaId)?.subcategorias||[]).map(sub=>h('option',{key:sub.id,value:sub.id},sub.nome)))),
+              h('div',{style:{gridColumn:'1 / -1',display:'flex',justifyContent:'flex-end',gap:8,marginTop:6}},
+                h('button',{type:'button',className:'action-btn',onClick:()=>setNegociacaoModal(v=>({...v,open:false}))},'Cancelar'),
+                h('button',{type:'submit',className:'primary'},'Gerar negociação'))))
+        ),
+
         batchDeleteModalOpen && h('div', { className: 'modal-overlay' },
           h('div', { className: 'modal-content', onClick: e => e.stopPropagation(), style: { maxWidth: 380 } },
             h('div', { style: { fontSize: 16, fontWeight: 'bold', marginBottom: 8, color: 'var(--red)' } }, "Excluir em Lote"), h('div', { style: { fontSize: 13, marginBottom: 14 } }, "Digite ", h('b', null, "EXCLUIR"), ` para apagar os itens selecionados:`),
