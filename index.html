@@ -637,6 +637,7 @@
       const [descricao, setDescricao] = useState("");
       const descricaoInputRef = useRef(null);
       const valorParcelaInputRef = useRef(null);
+      const valorTotalInputRef = useRef(null);
       const [observacao, setObservacao] = useState("");
       const [valorTotal, setValorTotal] = useState("");
       const [valorParcelaInput, setValorParcelaInput] = useState("");
@@ -7938,6 +7939,12 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
             h('form', { className: 'modal-form', onSubmit: handleSaveLancamento, onKeyDown: e => {
               if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
               const atual = e.target;
+              if (atual === valorTotalInputRef.current) {
+                e.preventDefault();
+                e.stopPropagation();
+                e.currentTarget.requestSubmit();
+                return;
+              }
               if (!atual || !['INPUT','SELECT'].includes(atual.tagName) || atual.type === 'checkbox' || atual.type === 'radio') return;
               e.preventDefault();
               e.stopPropagation();
@@ -7964,7 +7971,7 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
               !isRecorrente && h('div', { className: 'field' }, h('label', null, "Total de Parcelas"), h('input', { type: 'number', min: '1', max: '60', value: parcelas, onChange: e => handleParcelasChange(e.target.value) })),
               h('div', { className: 'field full', style: { display: 'flex', flexDirection: 'row', gap: 10, alignItems: 'flex-start', minWidth: 0 } },
                 !isRecorrente && h('div', { className: 'field', style: { flex: '1 1 0', minWidth: 0 } }, h('label', { style: { height: 30, minHeight: 30, display: 'flex', alignItems: 'flex-end', lineHeight: '14px' } }, "Valor da Parcela"), h('input', { ref: valorParcelaInputRef, type: 'text', value: valorParcelaInput, onChange: e => handleValorParcelaChange(e.target.value), style: { width: '100%', minWidth: 0, boxSizing: 'border-box' } })),
-                h('div', { className: 'field', style: { flex: '1 1 0', minWidth: 0 } }, h('label', { style: { height: 30, minHeight: 30, display: 'flex', alignItems: 'flex-end', lineHeight: '14px' } }, isRecorrente ? "Valor Mensal *" : "Valor Total * (com acréscimos e descontos)"), h('input', { type: 'text', value: valorTotalFinalInput(), onChange: e => handleValorTotalChange(e.target.value), required: true, style: { width: '100%', minWidth: 0, boxSizing: 'border-box' } }))
+                h('div', { className: 'field', style: { flex: '1 1 0', minWidth: 0 } }, h('label', { style: { height: 30, minHeight: 30, display: 'flex', alignItems: 'flex-end', lineHeight: '14px' } }, isRecorrente ? "Valor Mensal *" : "Valor Total * (com acréscimos e descontos)"), h('input', { ref: valorTotalInputRef, type: 'text', value: valorTotalFinalInput(), onChange: e => handleValorTotalChange(e.target.value), required: true, style: { width: '100%', minWidth: 0, boxSizing: 'border-box' } }))
               ),
               h('div', { className: 'field' }, h('label', null, "Acréscimo (multa, juros ou taxa)"), h('input', { type: 'text', inputMode: 'decimal', value: acrescimoInput, onChange: e => setAcrescimoInput(e.target.value), placeholder: '0,00' })),
               h('div', { className: 'field' }, h('label', null, "Desconto (abatimento ou desconto)"), h('input', { type: 'text', inputMode: 'decimal', value: descontoInput, onChange: e => setDescontoInput(e.target.value), placeholder: '0,00' })),
