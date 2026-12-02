@@ -257,7 +257,32 @@
         const janela=window.open("","_blank"); if(!janela) return alert("Permita pop-ups para gerar o PDF.");
         const fmt=d=>d?d.split("-").reverse().join("/"):""; let assinatura="";
         if(comAssinaturas) assinatura='<section class="assinaturas"><div><hr><b>'+escaparHtmlAssinatura(contabAssinaturas.responsavelNome)+'</b><br>'+escaparHtmlAssinatura(contabAssinaturas.responsavelCargo||"Responsável")+'<br>CPF: '+escaparHtmlAssinatura(contabAssinaturas.responsavelCpf)+'</div><div><hr><b>'+escaparHtmlAssinatura(contabAssinaturas.contadorNome)+'</b><br>Contabilista<br>CPF: '+escaparHtmlAssinatura(contabAssinaturas.contadorCpf)+'<br>CRC: '+escaparHtmlAssinatura(contabAssinaturas.contadorCrc)+'</div></section>';
-        const html='<!doctype html><html><head><meta charset="utf-8"><title>Balancete de Verificação</title><style>@page{size:A4 portrait;margin:9mm}*{box-sizing:border-box}body{font:8px Arial;color:#202a32;margin:0}header{border-bottom:2px solid #244328;padding-bottom:7px;margin-bottom:9px;display:flex;justify-content:space-between;gap:8px}.marca{color:#54705a;font-weight:bold;letter-spacing:.7px;font-size:8px}.titulo{font-size:17px;color:#183b27;font-weight:bold;margin:3px 0}.meta{text-align:right;color:#56616a;line-height:1.45;font-size:8px}.faixa{background:#edf2ed;padding:5px 7px;margin-bottom:8px;border-left:3px solid #244328;font-size:8px}table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:6.8px}thead{display:table-header-group}tr{break-inside:avoid}th{background:#244328!important;color:white!important;text-align:left;padding:4px 2px;border:0!important;white-space:nowrap;font-size:6.5px}td{padding:3px 2px;border:0!important;overflow:visible;text-decoration:none}#contab-balancete-tabela a,#contab-balancete-tabela button{ text-decoration:none!important }td.right{text-align:right;white-space:nowrap;font-size:6.5px}#contab-balancete-tabela th:nth-child(1),#contab-balancete-tabela td:nth-child(1){width:17%;white-space:nowrap}#contab-balancete-tabela th:nth-child(2),#contab-balancete-tabela td:nth-child(2){width:35%;white-space:nowrap;overflow:hidden;text-overflow:clip}#contab-balancete-tabela th:nth-child(n+3),#contab-balancete-tabela td:nth-child(n+3){width:12%;white-space:nowrap}#contab-balancete-tabela td:nth-child(2)>button{white-space:nowrap;display:inline-block;max-width:100%;overflow:hidden;text-overflow:clip} .assinaturas{display:flex;justify-content:space-around;gap:8%;margin:30px 5% 0;break-inside:avoid}.assinaturas>div{width:42%;text-align:center;font-size:8px}.assinaturas hr{border:0;border-top:1px solid #222;margin-bottom:6px}.rodape{margin-top:12px;border-top:1px solid #ccd4cc;padding-top:5px;color:#778078;font-size:7px}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><header><div><div class="marca">RELATÓRIOS CONTÁBEIS</div><div class="titulo">Balancete de Verificação</div><div>Demonstrativo de movimentação e saldos por conta contábil</div></div><div class="meta"><b>PERÍODO</b><br>'+fmt(contabConsultaIni)+' a '+fmt(contabConsultaFim)+'<br>Emitido em '+new Date().toLocaleDateString("pt-BR")+'</div></header><div class="faixa">Posição das contas contábeis · Valores expressos em R$</div>'+tabela.outerHTML.replace('id="contab-balancete-tabela"','')+assinatura+'<div class="rodape">Documento gerado pelo módulo de Contabilidade</div><script>window.onload=function(){setTimeout(function(){window.print()},350)};<\/script></body></html>';
+        const html='<!doctype html><html><head><meta charset="utf-8"><title>Balancete de Verificação</title><style>
+          @page{size:A4 portrait;margin:10mm}
+          *{box-sizing:border-box}
+          body{font:10px Arial;color:#202a32;margin:0}
+          header{border-bottom:2px solid #244328;padding-bottom:8px;margin-bottom:10px;display:flex;justify-content:space-between;gap:10px;break-inside:avoid}
+          .marca{color:#54705a;font-weight:bold;letter-spacing:.7px;font-size:9px}
+          .titulo{font-size:18px;color:#183b27;font-weight:bold;margin:3px 0}
+          .meta{text-align:right;color:#56616a;line-height:1.5;font-size:9px}
+          .faixa{background:#edf2ed;padding:6px 8px;margin-bottom:9px;border-left:3px solid #244328;font-size:9px}
+          table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:8.5px}
+          thead{display:table-header-group}
+          tfoot{display:table-footer-group}
+          tr{break-inside:avoid;page-break-inside:avoid}
+          th{background:#244328!important;color:white!important;text-align:left;padding:6px 4px;border:0!important;white-space:nowrap;font-size:8px;font-weight:700}
+          td{padding:5px 4px;border:0!important;overflow:hidden;text-decoration:none;font-size:8.5px;vertical-align:middle}
+          table th:nth-child(1),table td:nth-child(1){width:17%;white-space:nowrap}
+          table th:nth-child(2),table td:nth-child(2){width:35%;white-space:nowrap;overflow:hidden;text-overflow:clip}
+          table th:nth-child(n+3),table td:nth-child(n+3){width:12%;white-space:nowrap}
+          td.right{text-align:right;white-space:nowrap;font-size:8px}
+          td:nth-child(2)>button{white-space:nowrap;display:inline-block;max-width:100%;overflow:hidden;text-overflow:clip;text-decoration:none!important;font-size:inherit}
+          .assinaturas{display:flex;justify-content:space-around;gap:8%;margin:30px 5% 0;break-inside:avoid;page-break-inside:avoid}
+          .assinaturas>div{width:42%;text-align:center;font-size:9px}
+          .assinaturas hr{border:0;border-top:1px solid #222;margin-bottom:6px}
+          .rodape{margin-top:12px;border-top:1px solid #ccd4cc;padding-top:5px;color:#778078;font-size:8px}
+          @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}}
+        </style></head><body><header><div><div class="marca">RELATÓRIOS CONTÁBEIS</div><div class="titulo">Balancete de Verificação</div><div>Demonstrativo de movimentação e saldos por conta contábil</div></div><div class="meta"><b>PERÍODO</b><br>'+fmt(contabConsultaIni)+' a '+fmt(contabConsultaFim)+'<br>Emitido em '+new Date().toLocaleDateString("pt-BR")+'</div></header><div class="faixa">Posição das contas contábeis · Valores expressos em R$</div>'+tabela.outerHTML.replace('id="contab-balancete-tabela"','')+assinatura+'<div class="rodape">Documento gerado pelo módulo de Contabilidade</div><script>window.onload=function(){setTimeout(function(){window.print()},350)};<\\/script></body></html>';;
         janela.document.open(); janela.document.write(html); janela.document.close(); setContabPdfModalAberto(false);
       }
       function contasElegiveisDRE() {
