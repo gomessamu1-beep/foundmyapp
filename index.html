@@ -2630,6 +2630,51 @@
         setBatchCompetenciaModalOpen(false);
         alert(`Competência alterada para ${formatMonthLabel(batchCompetenciaNova)} em ${selecionados.length} lançamento(s).`);
       }
+
+      function abrirNegociacaoPagar() {
+        const selecionados = contasPagarConsulta.filter(p => batchPagarIds.some(id => String(id) === String(p.id)));
+        if (!selecionados.length) return alert("Selecione os boletos que farão parte da negociação.");
+        const invalidos = selecionados.filter(p => p.recorrente || p.ehPreviaFatura || p.isLancamentoDireto || p.negociadoOriginal || String(p.status || "").toLowerCase().includes("baixad") || String(p.status || "").toLowerCase().includes("negociad"));
+        if (invalidos.length) return alert("A negociação aceita somente títulos em aberto, não recorrentes e que ainda não foram negociados. Remova os itens inválidos da seleção.");
+        const categoriasUnicas = [...new Set(selecionados.map(p => String(p.categoriaId || "")))];
+        const subcatsUnicas = [...new Set(selecionados.map(p => String(p.subcategoriaId || "")))];
+        const vencimentos = selecionados.map(p => p.dataVencimento || p.dataCompra).filter(Boolean).sort();
+        const total = selecionados.reduce((s,p) => s + Math.round(Number(p.valorParcela ?? p.total ?? 0) * 100), 0) / 100;
+        setNegociacaoModal({ open:true, valorTotal:total.toFixed(2).replace(".", ","), quantidade:"2", primeiroVencimento:vencimentos[0] || currentDate(), categoriaId:categoriasUnicas.length===1?categoriasUnicas[0]:"", subcategoriaId:subcatsUnicas.length===1?subcatsUnicas[0]:"" });
+      }
+      function confirmarNegociacaoPagar(e) {
+        if (e?.preventDefault) e.preventDefault();
+        const modal = negociacaoModal;
+        const selecionados = contasPagarConsulta.filter(p => batchPagarIds.some(id => String(id) === String(p.id)));
+        const quantidade = Number(modal.quantidade);
+        const valorAcordo = parseValorInput(modal.valorTotal);
+        if (!selecionados.length) return alert("Selecione ao menos um título.");
+        if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > 60) return alert("Informe uma quantidade de parcelas entre 1 e 60.");
+        if (!Number.isFinite(valorAcordo) || valorAcordo <= 0) return alert("Informe um valor total negociado válido.");
+        if (!modal.primeiroVencimento || !modal.categoriaId) return alert("Informe a categoria e o primeiro vencimento do acordo.");
+        const categoria = getCategoria(modal.categoriaId);
+        if (!categoria) return alert("Selecione uma categoria válida.");
+        if (!categoria.isTransferencia && !modal.subcategoriaId) return alert("Selecione a subcategoria do acordo.");
+        const bloqueados = selecionados.filter(p => p.recorrente || p.ehPreviaFatura || p.isLancamentoDireto || p.negociadoOriginal || String(p.status || "").toLowerCase().includes("baixad") || String(p.status || "").toLowerCase().includes("negociad"));
+        if (bloqueados.length) return alert("Há títulos selecionados que não podem ser negociados. Atualize a seleção e tente novamente.");
+        const originalCentavos = selecionados.reduce((s,p) => s + Math.round(Number(p.valorParcela ?? p.total ?? 0) * 100), 0);
+        const acordoCentavos = Math.round(valorAcordo * 100);
+        const base = Math.floor(acordoCentavos / quantidade), resto = acordoCentavos % quantidade;
+        const negociacaoId = uid(), agora = Date.now();
+        const snapshot = selecionados.map(p => ({ id:p.id, descricao:p.descricao || "", dataEmissao:p.dataCompra || "", vencimento:p.dataVencimento || p.dataCompra || "", categoriaId:p.categoriaId || "", subcategoriaId:p.subcategoriaId || "", valor:Number(p.valorParcela ?? p.total ?? 0), observacao:p.observacao || "" }));
+        const novos = Array.from({length:quantidade},(_,i) => {
+          const centavos = base + (i < resto ? 1 : 0);
+          const valor = centavos / 100;
+          const vencimento = adicionarMesesDataISO(modal.primeiroVencimento, i);
+          return { id:uid(), descricao:"Acordo de negociação ("+(i+1)+"/"+quantidade+") - "+selecionados.map(p=>p.descricao).filter(Boolean).join(", ").slice(0,110), observacao:"Acordo gerado a partir de "+selecionados.length+" título(s) original(is).", total:valor, valorBase:valor, valorParcela:valor, valorParcelaBase:valor, acrescimo:Math.max(0,acordoCentavos-originalCentavos)/100, desconto:Math.max(0,originalCentavos-acordoCentavos)/100, dataCompra:vencimento, dataVencimento:vencimento, parcelas:quantidade, parcelaInicial:i+1, numeroParcelaOriginal:i+1, totalParcelasOriginal:quantidade, parcelaIndividual:true, grupoParcelamentoId:negociacaoId, negociacaoId, parcelasNegociadas:i===0?snapshot:undefined, categoriaId:modal.categoriaId, subcategoriaId:categoria.isTransferencia?null:modal.subcategoriaId, recorrente:false, cartaoId:null, status:"Em aberto", bancoBaixaId:null, dataBaixa:null, criadoEm:agora, origem:"CONTAS A PAGAR - NEGOCIAÇÃO" };
+        });
+        const originaisIds = new Set(selecionados.map(p=>String(p.id)));
+        const atualizados = contasPagar.map(p => originaisIds.has(String(p.id)) ? { ...p, status:"Negociado", negociadoOriginal:true, negociadoEm:new Date().toISOString(), negociacaoId, historicoNegociacao:snapshot } : p);
+        updateContasPagar([...atualizados, ...novos]);
+        setBatchPagarIds([]);
+        setNegociacaoModal({open:false,valorTotal:"",quantidade:"2",primeiroVencimento:"",categoriaId:"",subcategoriaId:""});
+        alert("Negociação criada: "+quantidade+" parcela(s), total de "+formatBRL(valorAcordo)+". Os títulos originais foram preservados no histórico e retirados da lista de títulos em aberto.");
+      }
       function toggleSelectAllPagar() { if (batchPagarIds.length === contasPagarConsulta.length) setBatchPagarIds([]); else setBatchPagarIds(contasPagarConsulta.map(p => p.id)); }
       function toggleSelectPagarItem(id) { setBatchPagarIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]); }
       function toggleSelectAllReceber() { if (batchReceberIds.length === contasReceberConsulta.length) setBatchReceberIds([]); else setBatchReceberIds(contasReceberConsulta.map(p => p.id)); }
