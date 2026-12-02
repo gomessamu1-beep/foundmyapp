@@ -636,6 +636,7 @@
 
       const [descricao, setDescricao] = useState("");
       const descricaoInputRef = useRef(null);
+      const valorParcelaInputRef = useRef(null);
       const [observacao, setObservacao] = useState("");
       const [valorTotal, setValorTotal] = useState("");
       const [valorParcelaInput, setValorParcelaInput] = useState("");
@@ -7934,7 +7935,18 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
         modalOpen && h('div', { className: 'modal-overlay launch-modal-overlay', onKeyDown: e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); } } },
           h('div', { className: 'modal-content launch-modal-content', onClick: e => e.stopPropagation() },
             h('div', { style: { display: 'flex', justifyContent: 'space-between', marginBottom: 12 } }, h('div', { style: { fontSize: 16, fontWeight: 'bold' } }, editingId ? "Editar Lançamento" : (lancamentoTab === "receber" ? "Nova Conta a Receber" : lancamentoTab === "pagar" ? "Nova Conta a Pagar" : "Novo Lançamento")), h('button', { type: 'button', className: 'icon', onClick: () => { setModalOpen(false); setFormSuccess(""); } }, h(XIcon))),
-            h('form', { className: 'modal-form', onSubmit: handleSaveLancamento },
+            h('form', { className: 'modal-form', onSubmit: handleSaveLancamento, onKeyDown: e => {
+              if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+              const atual = e.target;
+              if (!atual || !['INPUT','SELECT'].includes(atual.tagName) || atual.type === 'checkbox' || atual.type === 'radio') return;
+              e.preventDefault();
+              e.stopPropagation();
+              const campos = Array.from(e.currentTarget.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, textarea')).filter(el => !el.disabled && el.offsetParent !== null);
+              const indice = campos.indexOf(atual);
+              const proximo = indice >= 0 ? campos[indice + 1] : null;
+              if (proximo) { proximo.focus(); if (proximo.tagName === 'INPUT' && proximo.type === 'text') proximo.select(); }
+              else if (valorParcelaInputRef.current && !valorParcelaInput.trim()) valorParcelaInputRef.current.focus();
+            } },
               
               h('div', { className: 'field full' }, h('label', null, "Descrição *"), h('input', { ref: descricaoInputRef, type: 'text', value: descricao, onChange: e => setDescricao(e.target.value), required: true })),
               h('div', { className: 'field full' }, h('label', null, "Observação (Opcional)"), h('input', { type: 'text', value: observacao, onChange: e => setObservacao(e.target.value), placeholder: 'Campo livre para detalhes adicionais' })),
@@ -7951,7 +7963,7 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
               !isRecorrente && h('div', { className: 'field' }, h('label', null, "Parcela Atual"), h('input', { type: 'number', min: '1', value: parcelaAtual, onChange: e => setParcelaAtual(e.target.value) })), 
               !isRecorrente && h('div', { className: 'field' }, h('label', null, "Total de Parcelas"), h('input', { type: 'number', min: '1', max: '60', value: parcelas, onChange: e => handleParcelasChange(e.target.value) })),
               h('div', { className: 'field full', style: { display: 'flex', flexDirection: 'row', gap: 10, alignItems: 'flex-start', minWidth: 0 } },
-                !isRecorrente && h('div', { className: 'field', style: { flex: '1 1 0', minWidth: 0 } }, h('label', { style: { height: 30, minHeight: 30, display: 'flex', alignItems: 'flex-end', lineHeight: '14px' } }, "Valor da Parcela"), h('input', { type: 'text', value: valorParcelaInput, onChange: e => handleValorParcelaChange(e.target.value), style: { width: '100%', minWidth: 0, boxSizing: 'border-box' } })),
+                !isRecorrente && h('div', { className: 'field', style: { flex: '1 1 0', minWidth: 0 } }, h('label', { style: { height: 30, minHeight: 30, display: 'flex', alignItems: 'flex-end', lineHeight: '14px' } }, "Valor da Parcela"), h('input', { ref: valorParcelaInputRef, type: 'text', value: valorParcelaInput, onChange: e => handleValorParcelaChange(e.target.value), style: { width: '100%', minWidth: 0, boxSizing: 'border-box' } })),
                 h('div', { className: 'field', style: { flex: '1 1 0', minWidth: 0 } }, h('label', { style: { height: 30, minHeight: 30, display: 'flex', alignItems: 'flex-end', lineHeight: '14px' } }, isRecorrente ? "Valor Mensal *" : "Valor Total * (com acréscimos e descontos)"), h('input', { type: 'text', value: valorTotalFinalInput(), onChange: e => handleValorTotalChange(e.target.value), required: true, style: { width: '100%', minWidth: 0, boxSizing: 'border-box' } }))
               ),
               h('div', { className: 'field' }, h('label', null, "Acréscimo (multa, juros ou taxa)"), h('input', { type: 'text', inputMode: 'decimal', value: acrescimoInput, onChange: e => setAcrescimoInput(e.target.value), placeholder: '0,00' })),
