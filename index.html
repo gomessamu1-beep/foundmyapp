@@ -7001,6 +7001,39 @@
                 h('button', { type: 'button', className: pagarVisao === "lancamentos" ? "primary" : "action-btn", onClick: () => setPagarVisao("lancamentos"), style: { padding: '8px 16px' } }, "Lançamentos"),
                 h('button', { type: 'button', className: pagarVisao === "calendario" ? "primary" : "action-btn", onClick: () => { setPagarVisao("calendario"); setPagarCalendarioDiaSelecionado(""); }, style: { padding: '8px 16px' } }, "Calendário")
               ),
+              pagarVisao === "calendario" && h('section', { style: { display:'block', width:'100%', minHeight:300, padding:14, marginBottom:14, background:'var(--card)', border:'1px solid var(--line)', borderRadius:10, boxSizing:'border-box' } },
+                h('div', { style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap',marginBottom:12} },
+                  h('strong', {style:{fontSize:17}}, 'Calendário de Contas a Pagar'),
+                  h('div', {style:{display:'flex',alignItems:'center',gap:7,flexWrap:'wrap'}},
+                    h('button',{type:'button',className:'action-btn',onClick:()=>navegarCalendarioPagar(-1)},'‹'),
+                    h('input',{type:'month',value:pagarCalendarioMes,onChange:e=>{if(e.target.value){setPagarCalendarioMes(e.target.value);setPagarCalendarioDiaSelecionado('');}},style:{width:150}}),
+                    h('button',{type:'button',className:'action-btn',onClick:()=>{setPagarCalendarioMes(currentMonth());setPagarCalendarioDiaSelecionado('');}},'Hoje'),
+                    h('button',{type:'button',className:'action-btn',onClick:()=>navegarCalendarioPagar(1)},'›'),
+                    h('select',{value:pagarCalendarioModo,onChange:e=>{setPagarCalendarioModo(e.target.value);if(e.target.value!=='mes'&&!pagarCalendarioDiaSelecionado)setPagarCalendarioDiaSelecionado(pagarCalendarioMes+'-01');},style:{padding:'8px',border:'1px solid var(--line)',borderRadius:6}},
+                      h('option',{value:'dia'},'Dia'),h('option',{value:'semana'},'Semana'),h('option',{value:'mes'},'Mês')
+                    )
+                  )
+                ),
+                h('div',{style:{display:'grid',gridTemplateColumns:'repeat(7,minmax(0,1fr))',gap:5}},
+                  ...['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map((d,i)=>h('div',{key:'wd'+d,style:{textAlign:'center',fontWeight:700,padding:7,color:i===0?'#A33B48':i===6?'#245B91':'var(--ink-soft)'}},d)),
+                  ...(pagarCalendarioModo==='mes'
+                    ? [...Array.from({length:calendarioPagarInicioSemana},()=>null),...Array.from({length:calendarioPagarDiasMes},(_,i)=>pagarCalendarioMes+'-'+String(i+1).padStart(2,'0'))]
+                    : calendarioPagarDatasVisiveis).map((data,i)=>data
+                      ? h('button',{key:data,type:'button',onClick:()=>setPagarCalendarioDiaSelecionado(data),style:{minWidth:0,minHeight:88,padding:7,textAlign:'left',display:'flex',flexDirection:'column',gap:5,background:pagarCalendarioDiaSelecionado===data?'#E8F0E5':'var(--card)',color:'var(--ink)',border:'1px solid var(--line)',borderRadius:7,cursor:'pointer'}},
+                          h('strong',null,Number(data.slice(8,10))),
+                          h('span',{style:{fontSize:11}},(calendarioPagarPorDia[data]||[]).length?((calendarioPagarPorDia[data]||[]).length+' título(s)'):'Sem títulos'),
+                          (calendarioPagarPorDia[data]||[]).length>0&&h('strong',{style:{fontSize:11}},showMoney((calendarioPagarPorDia[data]||[]).reduce((t,p)=>t+Number(p.valorParcela||0),0)))
+                        )
+                      : h('div',{key:'blank'+i,style:{minHeight:88,border:'1px solid transparent'}})
+                    )
+                ),
+                pagarCalendarioDiaSelecionado && h('div',{style:{marginTop:12,padding:10,border:'1px solid var(--line)',borderRadius:7}},
+                  h('strong',null,'Vencimentos de '+formatDateBR(pagarCalendarioDiaSelecionado)),
+                  (calendarioPagarPorDia[pagarCalendarioDiaSelecionado]||[]).length
+                    ? h('div',{style:{marginTop:8}},...(calendarioPagarPorDia[pagarCalendarioDiaSelecionado]||[]).map((p,i)=>h('div',{key:String(p.id||i)+'-'+i,style:{display:'flex',justifyContent:'space-between',gap:10,padding:'7px 0',borderBottom:'1px solid var(--line)'}},h('span',null,p.descricao||'Sem descrição'),h('strong',null,showMoney(p.valorParcela)))))
+                    : h('p',null,'Nenhum título em aberto nesta data.')
+                )
+              ),
               pagarVisao === "lancamentos" && h(React.Fragment, null,
               h('div', { className: 'top launch-page-header', style: { margin: 0, border: 'none', background: 'transparent', padding: 0 } },
                 h('div', { className: 'brand' },
