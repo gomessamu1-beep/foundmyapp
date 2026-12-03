@@ -1621,8 +1621,7 @@
         };
         (Array.isArray(contasPagar) ? contasPagar : []).forEach(p => {
           if (!p) return;
-          const status = String(p.status || "Em aberto").trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-          if (/baixad|pago|quitad|liquidado|cancelad|estornad/.test(status)) return;
+          if (p.isLancamentoDireto || p.negociadoOriginal) return;
 
           // A data de vencimento é a referência do calendário; a emissão só é usada como último recurso.
           const vencimentoBase = normalizarDataCalendario(p.dataVencimento) ||
@@ -1666,8 +1665,22 @@
             itens.push({ ...p, ...ajuste, dataCalendario: vencimento, index: numeroParcela, parcelas: quantidadeParcelas, valorParcela: valor });
           }
         });
-        return itens.sort((a,b) => a.dataCalendario.localeCompare(b.dataCalendario));
-      }, [contasPagar, pagarCalendarioMes]);
+        const termo = pagarBuscaGeral.trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        return itens.filter(p => {
+          const status = String(p.status || "Em aberto").toLocaleLowerCase("pt-BR");
+          const baixado = status.includes("baixad") || status.includes("pago") || status.includes("quitad") || status.includes("liquidado");
+          if (pagarStatusFiltro === "abertos" && baixado) return false;
+          if (pagarStatusFiltro === "baixados" && !baixado) return false;
+          if (pagarCategoriaId && String(p.categoriaId) !== String(pagarCategoriaId)) return false;
+          if (pagarSubcategoriaId && String(p.subcategoriaId) !== String(pagarSubcategoriaId)) return false;
+          if (termo) {
+            const cat = getCategoria(p.categoriaId), sub = getSubcategoria(p.categoriaId, p.subcategoriaId);
+            const campos = [p.descricao,p.observacao,cat?.nome,sub?.nome,p.status,p.valorParcela,p.total];
+            if (!campos.some(v => String(v ?? "").toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(termo))) return false;
+          }
+          return true;
+        }).sort((a,b) => a.dataCalendario.localeCompare(b.dataCalendario));
+      }, [contasPagar, pagarCalendarioMes, pagarStatusFiltro, pagarCategoriaId, pagarSubcategoriaId, pagarBuscaGeral]);
       const calendarioPagarAno = Number((pagarCalendarioMes || currentMonth()).slice(0,4));
       const calendarioPagarMesNumero = Number((pagarCalendarioMes || currentMonth()).slice(5,7));
       const calendarioPagarPrimeiroDia = new Date(calendarioPagarAno, calendarioPagarMesNumero - 1, 1);
@@ -1689,6 +1702,14 @@
       function navegarCalendarioPagar(delta) { const d = new Date(calendarioPagarAno, calendarioPagarMesNumero - 1 + delta, 1); setPagarCalendarioMes(d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0")); setPagarCalendarioDiaSelecionado(""); }
       function abrirConsultaFinanceira(tipo) { if (tipo === "pagar") { setPagarDataIni(""); setPagarDataFim(""); setPagarDataIniInput(""); setPagarDataFimInput(""); setPagarTipoData("vencimento"); setPagarCategoriaId(""); setPagarSubcategoriaId(""); setPagarConsultaExecutada(false); setBatchPagarIds([]); setLancamentoTab("pagar"); } else { setReceberDataIni(""); setReceberDataFim(""); setReceberDataIniInput(""); setReceberDataFimInput(""); setReceberTipoData("vencimento"); setReceberCategoriaId(""); setReceberSubcategoriaId(""); setReceberConsultaExecutada(false); setBatchReceberIds([]); setLancamentoTab("receber"); } }
       function consultarContasFinanceiras(tipo) { if (tipo === "pagar") { if (pagarDataIniInput && pagarDataFimInput && pagarDataIniInput > pagarDataFimInput) return alert("A data inicial não pode ser maior que a data final."); setPagarDataIni(pagarDataIniInput); setPagarDataFim(pagarDataFimInput); setPagarConsultaExecutada(true); setBatchPagarIds([]); } else { if (receberDataIniInput && receberDataFimInput && receberDataIniInput > receberDataFimInput) return alert("A data inicial não pode ser maior que a data final."); setReceberDataIni(receberDataIniInput); setReceberDataFim(receberDataFimInput); setReceberConsultaExecutada(true); setBatchReceberIds([]); } }
+      function abrirContasPagarDoDia(data) {
+        setPagarTipoData("vencimento");
+        setPagarDataIni(data); setPagarDataFim(data);
+        setPagarDataIniInput(data); setPagarDataFimInput(data);
+        setPagarBuscaGeral(""); setPagarCategoriaId(""); setPagarSubcategoriaId("");
+        setPagarStatusFiltro("todos"); setPagarConsultaExecutada(true);
+        setBatchPagarIds([]); setPagarVisao("lancamentos"); setLancamentoTab("pagar");
+      }
 
       const totalMes = useMemo(() => installmentsForMonth.reduce((s, p) => s + p.valorParcela, 0), [installmentsForMonth]);
       const totalValorParcelaTabela = useMemo(() => installmentsForMonth.reduce((s, p) => s + p.valorParcela, 0), [installmentsForMonth]);
@@ -7032,7 +7053,7 @@
                         const domingo=diaSemana===0,sabado=diaSemana===6;
                         const selecionado=pagarCalendarioDiaSelecionado===data;
                         const total=itens.reduce((t,p)=>t+Number(p.valorParcela||0),0);
-                        return h('button',{key:data,type:'button',onClick:()=>setPagarCalendarioDiaSelecionado(data),style:{minWidth:0,minHeight:pagarCalendarioModo==='dia'?220:112,padding:'9px 8px',borderRadius:10,border:selecionado?'2px solid var(--primary)':domingo?'1px solid #F0BFC6':sabado?'1px solid #BBD7F0':'1px solid var(--line)',background:selecionado?'#E8F0E5':domingo?'#FFF1F2':sabado?'#EFF7FF':'var(--card)',boxShadow:domingo?'inset 0 3px 0 #D97783':sabado?'inset 0 3px 0 #5B9BD5':'0 1px 2px rgba(0,0,0,.04)',display:'flex',flexDirection:'column',gap:5,textAlign:'left',cursor:'pointer',color:'var(--ink)'}},
+                        return h('button',{key:data,type:'button',onClick:()=>abrirContasPagarDoDia(data),style:{minWidth:0,minHeight:pagarCalendarioModo==='dia'?220:112,padding:'9px 8px',borderRadius:10,border:selecionado?'2px solid var(--primary)':domingo?'1px solid #F0BFC6':sabado?'1px solid #BBD7F0':'1px solid var(--line)',background:selecionado?'#E8F0E5':domingo?'#FFF1F2':sabado?'#EFF7FF':'var(--card)',boxShadow:domingo?'inset 0 3px 0 #D97783':sabado?'inset 0 3px 0 #5B9BD5':'0 1px 2px rgba(0,0,0,.04)',display:'flex',flexDirection:'column',gap:5,textAlign:'left',cursor:'pointer',color:'var(--ink)'}},
                           h('div',{style:{fontSize:16,fontWeight:800,color:domingo?'#A33B48':sabado?'#245B91':'var(--ink)'}},dataDia.getDate()),
                           h('div',{style:{fontSize:10,fontWeight:700,color:'var(--ink-soft)',letterSpacing:'.03em'}},itens.length?itens.length+' TÍTULO(S) EM ABERTO':'SEM MOVIMENTO'),
                           h('div',{style:{marginTop:'auto',paddingTop:5,borderTop:domingo?'1px solid #F0BFC6':sabado?'1px solid #BBD7F0':'1px solid var(--line)',display:'flex',flexDirection:'column',gap:2}},
@@ -7137,7 +7158,7 @@
                         const selecionado = pagarCalendarioDiaSelecionado === data;
                         const diaSemana = new Date(data + 'T12:00:00').getDay();
                         const domingo = diaSemana === 0, sabado = diaSemana === 6;
-                        return h('button', { key: data, type: 'button', onClick: () => setPagarCalendarioDiaSelecionado(data), style: { minWidth: 0, minHeight: pagarCalendarioModo === 'dia' ? 220 : 112, padding: '9px 8px', borderRadius: 10, border: selecionado ? '2px solid var(--primary)' : domingo ? '1px solid #F0BFC6' : sabado ? '1px solid #BBD7F0' : '1px solid var(--line)', background: selecionado ? 'var(--paper)' : domingo ? '#FFF1F2' : sabado ? '#EFF7FF' : 'var(--card)', color: 'var(--ink)', display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 5, cursor: 'pointer', textAlign: 'left' } },
+                        return h('button', { key: data, type: 'button', onClick: () => abrirContasPagarDoDia(data), style: { minWidth: 0, minHeight: pagarCalendarioModo === 'dia' ? 220 : 112, padding: '9px 8px', borderRadius: 10, border: selecionado ? '2px solid var(--primary)' : domingo ? '1px solid #F0BFC6' : sabado ? '1px solid #BBD7F0' : '1px solid var(--line)', background: selecionado ? 'var(--paper)' : domingo ? '#FFF1F2' : sabado ? '#EFF7FF' : 'var(--card)', color: 'var(--ink)', display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 5, cursor: 'pointer', textAlign: 'left' } },
                           h('span', { style: { fontSize: 16, fontWeight: 800, color: domingo ? '#A33B48' : sabado ? '#245B91' : 'var(--ink)' } }, dia),
                           h('span', { style: { fontSize: 10, fontWeight: 700, color: 'var(--ink-soft)' } }, itens.length ? itens.length + (itens.length === 1 ? ' TÍTULO' : ' TÍTULOS') : 'SEM VENCIMENTO'),
                           itens.length ? h('strong', { className: 'num', style: { fontSize: 11, color: '#9A5A16', overflowWrap: 'anywhere' } }, showMoney(total)) : h('span', { style: { fontSize: 10, color: 'var(--ink-soft)' } }, '—')
