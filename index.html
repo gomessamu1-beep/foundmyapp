@@ -7088,6 +7088,8 @@
                   calendarioPagarSelecionados.length ? h('div',{style:{marginTop:8,display:'grid',gap:6}},...calendarioPagarSelecionados.map((p,i)=>h('div',{key:String(p.id||i)+'-'+i,style:{display:'flex',justifyContent:'space-between',gap:10,padding:'7px 4px',borderBottom:'1px solid var(--line)'}},h('span',null,p.descricao||'Sem descrição'),h('strong',null,showMoney(p.valorParcela))))) : h('p',{style:{margin:'8px 0',color:'var(--ink-soft)'}},'Nenhum título em aberto nesta data.')
                 )
               ),
+            ),
+
             lancamentoTab === "receber" && h(React.Fragment, null,
               h('div', { className: 'top launch-page-header', style: { margin: 0, border: 'none', background: 'transparent', padding: 0 } },
                 h('div', { className: 'brand' },
