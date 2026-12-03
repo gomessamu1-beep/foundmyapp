@@ -7001,37 +7001,57 @@
                 h('button', { type: 'button', className: pagarVisao === "lancamentos" ? "primary" : "action-btn", onClick: () => setPagarVisao("lancamentos"), style: { padding: '8px 16px' } }, "Lançamentos"),
                 h('button', { type: 'button', className: pagarVisao === "calendario" ? "primary" : "action-btn", onClick: () => { setPagarVisao("calendario"); setPagarCalendarioDiaSelecionado(""); }, style: { padding: '8px 16px' } }, "Calendário")
               ),
-              pagarVisao === "calendario" && h('section', { style: { display:'block', width:'100%', minHeight:300, padding:14, marginBottom:14, background:'var(--card)', border:'1px solid var(--line)', borderRadius:10, boxSizing:'border-box' } },
-                h('div', { style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap',marginBottom:12} },
-                  h('strong', {style:{fontSize:17}}, 'Calendário de Contas a Pagar'),
-                  h('div', {style:{display:'flex',alignItems:'center',gap:7,flexWrap:'wrap'}},
+              pagarVisao === "calendario" && h(React.Fragment, null,
+                h('div', { style: { display:'flex',justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:10,marginBottom:16,padding:'10px 14px',background:'#F2EFE9',borderRadius:6,border:'1px solid var(--line)' } },
+                  h('div',{style:{display:'flex',alignItems:'center',gap:10}},h('div',{style:{fontSize:16,fontWeight:'bold'}},'Calendário de Contas a Pagar')),
+                  h('div',{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}},
                     h('button',{type:'button',className:'action-btn',onClick:()=>navegarCalendarioPagar(-1)},'‹'),
-                    h('input',{type:'month',value:pagarCalendarioMes,onChange:e=>{if(e.target.value){setPagarCalendarioMes(e.target.value);setPagarCalendarioDiaSelecionado('');}},style:{width:150}}),
+                    h('span',{style:{fontSize:13,color:'var(--ink-soft)'}},'Mês:'),
+                    h('input',{type:'month',value:pagarCalendarioMes,onChange:e=>{setPagarCalendarioMes(e.target.value);setPagarCalendarioDiaSelecionado('');},style:{width:140}}),
                     h('button',{type:'button',className:'action-btn',onClick:()=>{setPagarCalendarioMes(currentMonth());setPagarCalendarioDiaSelecionado('');}},'Hoje'),
                     h('button',{type:'button',className:'action-btn',onClick:()=>navegarCalendarioPagar(1)},'›'),
-                    h('select',{value:pagarCalendarioModo,onChange:e=>{setPagarCalendarioModo(e.target.value);if(e.target.value!=='mes'&&!pagarCalendarioDiaSelecionado)setPagarCalendarioDiaSelecionado(pagarCalendarioMes+'-01');},style:{padding:'8px',border:'1px solid var(--line)',borderRadius:6}},
+                    h('select',{value:pagarCalendarioModo,onChange:e=>{setPagarCalendarioModo(e.target.value);setPagarCalendarioDiaSelecionado('');},style:{padding:'8px 10px',border:'1px solid var(--line)',borderRadius:6,background:'var(--card)'}},
                       h('option',{value:'dia'},'Dia'),h('option',{value:'semana'},'Semana'),h('option',{value:'mes'},'Mês')
                     )
                   )
                 ),
-                h('div',{style:{display:'grid',gridTemplateColumns:'repeat(7,minmax(0,1fr))',gap:5}},
-                  ...['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map((d,i)=>h('div',{key:'wd'+d,style:{textAlign:'center',fontWeight:700,padding:7,color:i===0?'#A33B48':i===6?'#245B91':'var(--ink-soft)'}},d)),
-                  ...(pagarCalendarioModo==='mes'
-                    ? [...Array.from({length:calendarioPagarInicioSemana},()=>null),...Array.from({length:calendarioPagarDiasMes},(_,i)=>pagarCalendarioMes+'-'+String(i+1).padStart(2,'0'))]
-                    : calendarioPagarDatasVisiveis).map((data,i)=>data
-                      ? h('button',{key:data,type:'button',onClick:()=>setPagarCalendarioDiaSelecionado(data),style:{minWidth:0,minHeight:88,padding:7,textAlign:'left',display:'flex',flexDirection:'column',gap:5,background:pagarCalendarioDiaSelecionado===data?'#E8F0E5':'var(--card)',color:'var(--ink)',border:'1px solid var(--line)',borderRadius:7,cursor:'pointer'}},
-                          h('strong',null,Number(data.slice(8,10))),
-                          h('span',{style:{fontSize:11}},(calendarioPagarPorDia[data]||[]).length?((calendarioPagarPorDia[data]||[]).length+' título(s)'):'Sem títulos'),
-                          (calendarioPagarPorDia[data]||[]).length>0&&h('strong',{style:{fontSize:11}},showMoney((calendarioPagarPorDia[data]||[]).reduce((t,p)=>t+Number(p.valorParcela||0),0)))
-                        )
-                      : h('div',{key:'blank'+i,style:{minHeight:88,border:'1px solid transparent'}})
+                h('div',{style:{marginBottom:24,overflowX:'auto',paddingBottom:6}},
+                  h('div',{style:{minWidth:700}},
+                    h('div',{style:{display:'grid',gridTemplateColumns:'repeat(7,minmax(0,1fr))',gap:6,marginBottom:7}},
+                      ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'].map((nome,indice)=>h('div',{key:nome,style:{textAlign:'center',padding:'9px 2px',borderRadius:8,fontSize:11,fontWeight:800,letterSpacing:'.04em',textTransform:'uppercase',color:indice===0?'#A33B48':indice===6?'#245B91':'var(--ink-soft)',background:indice===0?'#FCE8EA':indice===6?'#E5F1FC':'var(--paper)',border:indice===0?'1px solid #F2C4CA':indice===6?'1px solid #C4DDF4':'1px solid var(--line)'}},nome))
+                    ),
+                    h('div',{style:{display:'grid',gridTemplateColumns:'repeat(7,minmax(0,1fr))',gap:6}},
+                      ...(pagarCalendarioModo==='mes'
+                        ? [...Array.from({length:calendarioPagarInicioSemana},(_,i)=>h('div',{key:'vazio-'+i,'aria-hidden':true,style:{minHeight:112,borderRadius:10,background:'transparent'}})),...Array.from({length:calendarioPagarDiasMes},(_,i)=>pagarCalendarioMes+'-'+String(i+1).padStart(2,'0'))]
+                        : calendarioPagarDatasVisiveis.filter(Boolean)
+                      ).map((data,i)=>{
+                        if(typeof data!=='string') return data;
+                        const itens=calendarioPagarPorDia[data]||[];
+                        const dataDia=new Date(data+'T12:00:00');
+                        const diaSemana=dataDia.getDay();
+                        const domingo=diaSemana===0,sabado=diaSemana===6;
+                        const selecionado=pagarCalendarioDiaSelecionado===data;
+                        const total=itens.reduce((t,p)=>t+Number(p.valorParcela||0),0);
+                        return h('button',{key:data,type:'button',onClick:()=>setPagarCalendarioDiaSelecionado(data),style:{minWidth:0,minHeight:pagarCalendarioModo==='dia'?220:112,padding:'9px 8px',borderRadius:10,border:selecionado?'2px solid var(--primary)':domingo?'1px solid #F0BFC6':sabado?'1px solid #BBD7F0':'1px solid var(--line)',background:selecionado?'#E8F0E5':domingo?'#FFF1F2':sabado?'#EFF7FF':'var(--card)',boxShadow:domingo?'inset 0 3px 0 #D97783':sabado?'inset 0 3px 0 #5B9BD5':'0 1px 2px rgba(0,0,0,.04)',display:'flex',flexDirection:'column',gap:5,textAlign:'left',cursor:'pointer',color:'var(--ink)'}},
+                          h('div',{style:{fontSize:16,fontWeight:800,color:domingo?'#A33B48':sabado?'#245B91':'var(--ink)'}},dataDia.getDate()),
+                          h('div',{style:{fontSize:10,fontWeight:700,color:'var(--ink-soft)',letterSpacing:'.03em'}},itens.length?itens.length+' TÍTULO(S) EM ABERTO':'SEM MOVIMENTO'),
+                          h('div',{style:{marginTop:'auto',paddingTop:5,borderTop:domingo?'1px solid #F0BFC6':sabado?'1px solid #BBD7F0':'1px solid var(--line)',display:'flex',flexDirection:'column',gap:2}},
+                            h('span',{style:{fontSize:9,color:'var(--ink-soft)',fontWeight:700,textTransform:'uppercase'}},'Total a vencer'),
+                            h('strong',{className:'num',style:{fontSize:11,overflowWrap:'anywhere'}},showMoney(total))
+                          )
+                        );
+                      })
                     )
+                  )
                 ),
-                pagarCalendarioDiaSelecionado && h('div',{style:{marginTop:12,padding:10,border:'1px solid var(--line)',borderRadius:7}},
-                  h('strong',null,'Vencimentos de '+formatDateBR(pagarCalendarioDiaSelecionado)),
+                pagarCalendarioDiaSelecionado && h('div',{style:{marginTop:12,border:'1px solid var(--line)',borderRadius:8,overflow:'hidden'}},
+                  h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',padding:'10px 14px',background:'#F2EFE9'}},
+                    h('strong',null,'Títulos em aberto com vencimento em '+formatDateBR(pagarCalendarioDiaSelecionado)),
+                    h('strong',{className:'num'},showMoney((calendarioPagarPorDia[pagarCalendarioDiaSelecionado]||[]).reduce((t,p)=>t+Number(p.valorParcela||0),0)))
+                  ),
                   (calendarioPagarPorDia[pagarCalendarioDiaSelecionado]||[]).length
-                    ? h('div',{style:{marginTop:8}},...(calendarioPagarPorDia[pagarCalendarioDiaSelecionado]||[]).map((p,i)=>h('div',{key:String(p.id||i)+'-'+i,style:{display:'flex',justifyContent:'space-between',gap:10,padding:'7px 0',borderBottom:'1px solid var(--line)'}},h('span',null,p.descricao||'Sem descrição'),h('strong',null,showMoney(p.valorParcela)))))
-                    : h('p',null,'Nenhum título em aberto nesta data.')
+                    ? h('div',{style:{padding:8}},...(calendarioPagarPorDia[pagarCalendarioDiaSelecionado]||[]).map((p,i)=>h('div',{key:String(p.id||i)+'-'+i,style:{display:'flex',justifyContent:'space-between',gap:10,padding:'9px 7px',borderBottom:'1px solid var(--line)'}},h('span',null,p.descricao||'Sem descrição'),h('strong',{className:'num'},showMoney(p.valorParcela)))))
+                    : h('div',{style:{padding:16,textAlign:'center',color:'var(--ink-soft)'}},'Não há títulos em aberto nesta data.')
                 )
               ),
               pagarVisao === "lancamentos" && h(React.Fragment, null,
