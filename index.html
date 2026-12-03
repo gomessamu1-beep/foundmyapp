@@ -1622,7 +1622,7 @@
         (Array.isArray(contasPagar) ? contasPagar : []).forEach(p => {
           if (!p) return;
           const status = String(p.status || "Em aberto").trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-          if (p.negociadoOriginal || /baixad|pago|quitad|liquidado|cancelad|estornad/.test(status)) return;
+          if (/baixad|pago|quitad|liquidado|cancelad|estornad/.test(status)) return;
 
           // A data de vencimento é a referência do calendário; a emissão só é usada como último recurso.
           const vencimentoBase = normalizarDataCalendario(p.dataVencimento) ||
@@ -1673,7 +1673,7 @@
       const calendarioPagarPrimeiroDia = new Date(calendarioPagarAno, calendarioPagarMesNumero - 1, 1);
       const calendarioPagarDiasMes = new Date(calendarioPagarAno, calendarioPagarMesNumero, 0).getDate();
       const calendarioPagarInicioSemana = calendarioPagarPrimeiroDia.getDay();
-      const calendarioPagarPorDia = calendarioPagarItens.reduce((acc, p) => { const data = p.dataCalendario || p.dataVencimento || p.dataCompra; if (data && data.slice(0,7) === pagarCalendarioMes) { (acc[data] ||= []).push(p); } return acc; }, {});
+      const calendarioPagarPorDia = calendarioPagarItens.reduce((acc, p) => { const data = p.dataCalendario || p.dataVencimento || p.dataCompra; if (data) { (acc[data] ||= []).push(p); } return acc; }, {});
       const calendarioPagarSelecionados = pagarCalendarioDiaSelecionado ? (calendarioPagarPorDia[pagarCalendarioDiaSelecionado] || []) : [];
       const calendarioPagarDataBase = pagarCalendarioDiaSelecionado || (pagarCalendarioMes + "-01");
       const calendarioPagarDatasVisiveis = (() => {
