@@ -333,6 +333,8 @@
       const [lancamentoTab, setLancamentoTab] = useState(() => sessionStorage.getItem("fatura-lancamentotab-v1") || "cartao");
       const [cartaoSubTab, setCartaoSubTab] = useState(() => sessionStorage.getItem("fatura-cartaosubtab-v1") || "lancamentos");
       const [relatorioTab, setRelatorioTab] = useState(() => sessionStorage.getItem("fatura-relatoriotab-v1") || "pagar");
+      const [relatorioCategoriaSelecionada, setRelatorioCategoriaSelecionada] = useState("");
+      const [relatorioDetalheSelecionado, setRelatorioDetalheSelecionado] = useState("");
       
       const [month, setMonth] = useState(() => sessionStorage.getItem('fatura-month-v1') || currentMonth());
       const [faturaAno, setFaturaAno] = useState(() => new Date().getFullYear().toString());
@@ -5136,6 +5138,56 @@
 
       const totalMesPagarRelatorio = useMemo(() => contasPagarFiltradasRelatorio.reduce((s, p) => s + p.valorParcela, 0), [contasPagarFiltradasRelatorio]);
       const totalMesReceberRelatorio = useMemo(() => contasReceberFiltradasRelatorio.reduce((s, p) => s + p.valorParcela, 0), [contasReceberFiltradasRelatorio]);
+      const faturaFiltradaRelatorio = useMemo(() => installmentsForMonth.filter(p => {
+        if (relFiltroDataIni && (!p.dataCompra || p.dataCompra < relFiltroDataIni)) return false;
+        if (relFiltroDataFim && (!p.dataCompra || p.dataCompra > relFiltroDataFim)) return false;
+        return true;
+      }), [installmentsForMonth, relFiltroDataIni, relFiltroDataFim]);
+      const relatorioBaseBI = relatorioTab === "pagar" ? contasPagarFiltradasRelatorio : relatorioTab === "receber" ? contasReceberFiltradasRelatorio : faturaFiltradaRelatorio;
+      const relatorioCategoriasBI = useMemo(() => {
+        const grupos = {};
+        relatorioBaseBI.forEach(p => {
+          const cat=getCategoria(p.categoriaId), id=String(p.categoriaId||"sem-categoria");
+          if(!grupos[id]) grupos[id]={id,nome:cat?.nome||"Sem categoria",total:0,quantidade:0,itens:[]};
+          grupos[id].total+=Number(p.valorParcela||0); grupos[id].quantidade++; grupos[id].itens.push(p);
+        });
+        return Object.values(grupos).sort((x,y)=>y.total-x.total);
+      }, [relatorioBaseBI,categorias]);
+      const relatorioCategoriaAtivaBI=relatorioCategoriasBI.find(g=>g.id===relatorioCategoriaSelecionada)||null;
+      const relatorioSubcategoriasBI=useMemo(()=>{
+        if(!relatorioCategoriaAtivaBI)return [];
+        const grupos={};
+        relatorioCategoriaAtivaBI.itens.forEach(p=>{const sub=getSubcategoria(p.categoriaId,p.subcategoriaId),id=String(p.subcategoriaId||"sem-subcategoria");if(!grupos[id])grupos[id]={id,nome:sub?.nome||"Sem subcategoria",total:0,quantidade:0};grupos[id].total+=Number(p.valorParcela||0);grupos[id].quantidade++;});
+        return Object.values(grupos).sort((x,y)=>y.total-x.total);
+      },[relatorioCategoriaAtivaBI,categorias]);
+      const totalRelatorioBI=relatorioBaseBI.reduce((s,p)=>s+Number(p.valorParcela||0),0);
+      const relatorioPainelBI = h('section',{style:{margin:'18px 0',padding:18,border:'1px solid var(--line)',borderRadius:14,background:'var(--card)'}},
+        h('h3',{style:{margin:'0 0 4px'}},'Painel de inteligência financeira'),
+        h('div',{style:{fontSize:12,color:'var(--ink-soft)',marginBottom:14}},'BI interativo • selecione uma categoria para abrir os detalhes'),
+        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(155px,1fr))',gap:10,marginBottom:16}},
+          ...[['Total',showMoney(totalRelatorioBI)],['Lançamentos',String(relatorioBaseBI.length)],['Categorias',String(relatorioCategoriasBI.length)],['Maior categoria',relatorioCategoriasBI[0]?.nome||'—']].map((k,i)=>h('div',{key:k[0],style:{padding:12,border:'1px solid var(--line)',borderRadius:9,background:'var(--paper)'}},h('div',{style:{fontSize:11,color:'var(--ink-soft)'}},k[0]),h('strong',{style:{display:'block',fontSize:i===3?14:20,marginTop:5}},k[1])))),
+        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,300px),1fr))',gap:16}},
+          h('div',null,h('strong',null,'Gráfico por categoria'),
+            ...relatorioCategoriasBI.map((g,i)=>h('button',{key:g.id,type:'button',onClick:()=>{setRelatorioCategoriaSelecionada(g.id);setRelatorioDetalheSelecionado('');},style:{display:'block',width:'100%',padding:10,marginTop:8,borderRadius:8,border:relatorioCategoriaSelecionada===g.id?'2px solid var(--primary)':'1px solid var(--line)',background:'var(--paper)',textAlign:'left',cursor:'pointer',color:'var(--ink)'}},
+              h('div',{style:{display:'flex',justifyContent:'space-between',gap:8,fontSize:12}},h('b',null,g.nome),h('b',{className:'num'},showMoney(g.total))),
+              h('div',{style:{height:9,background:'var(--line)',borderRadius:8,marginTop:7,overflow:'hidden'}},h('div',{style:{height:'100%',width:(totalRelatorioBI?g.total/totalRelatorioBI*100:0)+'%',background:['#477B57','#5B86B8','#C28B45','#8B70A8','#C16E6E'][i%5]}})),
+              h('small',{style:{color:'var(--ink-soft)'}},g.quantidade+' lançamento(s)')
+            ))
+          ),
+          h('div',{style:{borderLeft:'1px solid var(--line)',paddingLeft:14}},
+            h('strong',null,relatorioCategoriaAtivaBI?'Detalhes: '+relatorioCategoriaAtivaBI.nome:'Detalhamento da categoria'),
+            relatorioCategoriaAtivaBI ? h('div',null,
+              ...relatorioSubcategoriasBI.map(g=>h('button',{key:g.id,type:'button',onClick:()=>setRelatorioDetalheSelecionado(g.id),style:{display:'flex',width:'100%',justifyContent:'space-between',padding:10,marginTop:7,borderRadius:8,border:relatorioDetalheSelecionado===g.id?'2px solid var(--primary)':'1px solid var(--line)',background:'var(--paper)',cursor:'pointer',color:'var(--ink)'}},h('span',null,g.nome),h('b',{className:'num'},showMoney(g.total)))),
+              h('button',{type:'button',className:'action-btn',style:{marginTop:9},onClick:()=>{setRelatorioCategoriaSelecionada('');setRelatorioDetalheSelecionado('');}},'Limpar seleção')
+            ) : h('p',{style:{fontSize:12,color:'var(--ink-soft)'}},'Clique em uma categoria no gráfico ao lado.')
+          )
+        ),
+        relatorioCategoriaAtivaBI&&h('div',{style:{marginTop:15,overflowX:'auto'}},
+          h('strong',null,'Lançamentos da categoria'),
+          h('table',{style:{marginTop:7}},h('thead',null,h('tr',null,h('th',null,'Data'),h('th',null,'Descrição'),h('th',null,'Subcategoria'),h('th',{className:'right'},'Valor'))),
+            h('tbody',null,...relatorioCategoriaAtivaBI.itens.filter(p=>!relatorioDetalheSelecionado||String(p.subcategoriaId||'sem-subcategoria')===relatorioDetalheSelecionado).map((p,i)=>h('tr',{key:String(p.id||i)+'-'+i},h('td',null,formatDateBR(p.dataCompra||p.inicio)),h('td',null,p.descricao||'—'),h('td',null,getSubcategoria(p.categoriaId,p.subcategoriaId)?.nome||'Sem subcategoria'),h('td',{className:'right num'},showMoney(p.valorParcela))))))
+        )
+      );
 
       function exportRelatorioExcel() {
         const lista = relatorioTab === "pagar" ? contasPagarFiltradasRelatorio : contasReceberFiltradasRelatorio; if (lista.length === 0) return alert("Sem dados para exportar.");
@@ -7473,7 +7525,7 @@
               h('div', { style: { fontSize: 18, fontWeight: 'bold' } }, "Relatórios Financeiros"),
               h('div', { className: 'export-buttons', style: { display: 'flex', gap: 6 } }, h('button', { type: 'button', className: 'action-btn', onClick: exportRelatorioExcel }, h(FileSpreadsheet, { size: 14 }), " Excel"), h('button', { type: 'button', className: 'action-btn', onClick: exportToPDF }, h(Printer, { size: 14 }), " Imprimir"))
             ),
-            h('div', { className: 'sub-nav' }, h('button', { className: relatorioTab === "pagar" ? "active" : "", onClick: () => setRelatorioTab("pagar") }, "🔴 Contas a Pagar"), h('button', { className: relatorioTab === "receber" ? "active" : "", onClick: () => setRelatorioTab("receber") }, "🟢 Contas a Receber")),
+            h('div', { className: 'sub-nav' }, h('button', { className: relatorioTab === "pagar" ? "active" : "", onClick: () => {setRelatorioTab("pagar");setRelatorioCategoriaSelecionada("");} }, "🔴 Contas a Pagar"), h('button', { className: relatorioTab === "receber" ? "active" : "", onClick: () => {setRelatorioTab("receber");setRelatorioCategoriaSelecionada("");} }, "🟢 Contas a Receber"), h('button', { className: relatorioTab === "fatura" ? "active" : "", onClick: () => {setRelatorioTab("fatura");setRelatorioCategoriaSelecionada("");} }, "💳 Fatura do Cartão")),
             h('div', { className: 'nav-month', style: { marginBottom: 16 } }, h('button', { onClick: () => setMonth((m) => addMonths(m, -1)) }, h(ChevronLeft)), h('div', { className: 'month-label' }, formatMonthLabel(month)), h('button', { onClick: () => setMonth((m) => addMonths(m, 1)) }, h(ChevronRight))),
 
             h('div', { style: { background: '#FAF8F2', border: '1px solid var(--line)', borderRadius: 6, padding: '12px 16px', marginBottom: 16, display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: '16px', alignItems: 'flex-end' } },
@@ -7488,6 +7540,14 @@
               )
             ),
 
+            relatorioPainelBI,
+            relatorioTab === "fatura" && h(React.Fragment,null,
+              h('div',{className:'total-mes num'},showMoney(faturaFiltradaRelatorio.reduce((s,p)=>s+Number(p.valorParcela||0),0))),
+              h('div',{className:'total-sub',style:{marginBottom:12}},'Relatório exclusivo de compras e parcelas do cartão para '+formatMonthLabel(month)+' ('+faturaFiltradaRelatorio.length+' itens)'),
+              h('table',null,h('thead',null,h('tr',null,h('th',null,'Data da compra'),h('th',null,'Descrição'),h('th',null,'Cartão'),h('th',null,'Categoria'),h('th',{className:'center'},'Parcela'),h('th',{className:'right'},'Valor'))),
+                h('tbody',null,faturaFiltradaRelatorio.length===0?h('tr',null,h('td',{colSpan:6,style:{textAlign:'center'}},'Nenhuma compra encontrada nesta competência.')):faturaFiltradaRelatorio.map((p,i)=>h('tr',{key:String(p.id||i)+'-'+i},h('td',null,formatDateBR(p.dataCompra)),h('td',null,p.descricao||'—'),h('td',null,(cartoes.find(c=>String(c.id)===String(p.cartaoId))||{}).nome||'—'),h('td',null,getCategoria(p.categoriaId)?.nome||'Sem categoria'),h('td',{className:'center'},p.recorrente?'Recorrente':String(p.index||1)+'/'+String(p.parcelas||1)),h('td',{className:'right num'},showMoney(p.valorParcela)))))
+              )
+            ),
             relatorioTab === "pagar" && h(React.Fragment, null,
               h('div', { className: 'total-mes num' }, showMoney(totalMesPagarRelatorio)), h('div', { className: 'total-sub', style: { marginBottom: 12 } }, `Total de Contas a Pagar filtradas para ${formatMonthLabel(month)} (${contasPagarFiltradasRelatorio.length} itens)`),
               h('table', null,
