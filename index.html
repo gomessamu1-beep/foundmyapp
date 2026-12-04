@@ -5179,7 +5179,7 @@
       } else {
         relatorioGraficoVisualBI=h('div',null,...relatorioCategoriasBI.map((g,i)=>h('button',{key:g.id,type:'button',onClick:()=>selecionarCategoriaBI(g),style:{display:'block',width:'100%',padding:10,marginTop:8,borderRadius:8,border:relatorioCategoriaSelecionada===g.id?'2px solid var(--primary)':'1px solid var(--line)',background:'var(--paper)',textAlign:'left',cursor:'pointer',color:'var(--ink)'}},h('div',{style:{display:'flex',justifyContent:'space-between',gap:8,fontSize:12}},h('b',null,g.nome),h('b',{className:'num'},showMoney(g.total))),h('div',{style:{height:9,background:'var(--line)',borderRadius:8,marginTop:7,overflow:'hidden'}},h('div',{style:{height:'100%',width:(totalRelatorioBI?Math.max(0,g.total)/Math.max(1,totalRelatorioBI)*100:0)+'%',background:coresGraficoBI[i%8]}})),h('small',{style:{color:'var(--ink-soft)'}},g.quantidade+' lançamento(s)'))));
       }
-      const relatorioPainelBI=h('section',{style:{margin:'20px 0',padding:20,border:'1px solid var(--line)',borderRadius:16,background:'var(--card)',boxShadow:'0 8px 24px rgba(0,0,0,.045)'}},
+      const relatorioPainelBI=h('section',{className:'relatorio-bi-print',style:{margin:'20px 0',padding:20,border:'1px solid var(--line)',borderRadius:16,background:'var(--card)',boxShadow:'0 8px 24px rgba(0,0,0,.045)'}},
         h('h3',{style:{margin:'0 0 4px'}},'Visão gerencial'),
         h('div',{style:{fontSize:12,color:'var(--ink-soft)',marginBottom:18}},'BI interativo • selecione uma categoria para abrir os detalhes'),
         h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(155px,1fr))',gap:12,marginBottom:20}},...[[ 'Total',showMoney(totalRelatorioBI)],['Lançamentos',String(relatorioBaseBI.length)],['Categorias',String(relatorioCategoriasBI.length)],['Maior categoria',relatorioCategoriasBI[0]?.nome||'—']].map((k,i)=>h('div',{key:k[0],style:{padding:'15px 16px',border:'1px solid var(--line)',borderRadius:12,background:'var(--paper)',boxShadow:'0 2px 8px rgba(0,0,0,.025)'}},h('div',{style:{fontSize:11,color:'var(--ink-soft)',fontWeight:600,letterSpacing:'.045em',textTransform:'uppercase'}},k[0]),h('strong',{style:{display:'block',fontSize:i===3?15:22,marginTop:8,fontWeight:750,letterSpacing:'-.025em'}},k[1])))),
@@ -5209,7 +5209,27 @@
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `fatura_${month}.csv`; a.click();
       }
 
-      function exportToPDF() { window.print(); }
+      function exportToPDF() {
+        if (screen !== "relatorios") { window.print(); return; }
+        const estiloId = "foundmyapp-print-visao-gerencial";
+        document.getElementById(estiloId)?.remove();
+        const estilo = document.createElement("style");
+        estilo.id = estiloId;
+        estilo.textContent = `
+          @media print {
+            body * { visibility: hidden !important; }
+            .relatorio-bi-print, .relatorio-bi-print * { visibility: visible !important; }
+            .relatorio-bi-print { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 18px !important; border: 0 !important; box-shadow: none !important; background: #fff !important; color: #111 !important; }
+            .relatorio-bi-print button { display: inline-flex !important; }
+            .relatorio-bi-print select { display: none !important; }
+            .relatorio-bi-print * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          }`;
+        document.head.appendChild(estilo);
+        const limparEstilo = () => { estilo.remove(); window.removeEventListener("afterprint", limparEstilo); };
+        window.addEventListener("afterprint", limparEstilo);
+        window.print();
+        setTimeout(limparEstilo, 2000);
+      }
 
       if (authLoading) return h('div', { style: { textAlign: 'center', padding: '50px', fontFamily: 'sans-serif' } }, "Carregando sistema...");
       if (!session) {
@@ -7524,7 +7544,14 @@
               h('div', null, h('div',{style:{fontSize:11,fontWeight:700,letterSpacing:'.14em',textTransform:'uppercase',opacity:.75,marginBottom:6}},'CENTRAL DE ANÁLISES'), h('div', { style: { fontSize: 24, fontWeight: 800, letterSpacing:'-.04em' } }, "Relatórios Financeiros"), h('div',{style:{fontSize:12,opacity:.8,marginTop:5}},'Indicadores, tendências e visão gerencial das suas movimentações')),
               h('div', { className: 'export-buttons', style: { display: 'flex', gap: 8, flexWrap:'wrap' } }, h('button', { type: 'button', className: 'action-btn', style:{background:'rgba(255,255,255,.13)',color:'#fff',border:'1px solid rgba(255,255,255,.28)',borderRadius:10,padding:'9px 13px'}, onClick: exportRelatorioExcel }, h(FileSpreadsheet, { size: 14 }), " Excel"), h('button', { type: 'button', className: 'action-btn', style:{background:'rgba(255,255,255,.13)',color:'#fff',border:'1px solid rgba(255,255,255,.28)',borderRadius:10,padding:'9px 13px'}, onClick: exportToPDF }, h(Printer, { size: 14 }), " Imprimir"))
             ),
-            h('div', { className: 'sub-nav', style:{display:'flex',gap:9,flexWrap:'wrap',padding:7,background:'var(--card)',border:'1px solid var(--line)',borderRadius:14,marginBottom:16} }, h('button', { style:{flex:'1 1 170px',minHeight:42,borderRadius:10,fontWeight:700}, className: relatorioTab === "pagar" ? "active" : "", onClick: () => {setRelatorioTab("pagar");setRelatorioCategoriaSelecionada("");setMostrarTabelaRelatorio(false);} }, "🔴 Contas a Pagar"), h('button', { style:{flex:'1 1 170px',minHeight:42,borderRadius:10,fontWeight:700}, className: relatorioTab === "receber" ? "active" : "", onClick: () => {setRelatorioTab("receber");setRelatorioCategoriaSelecionada("");setMostrarTabelaRelatorio(false);} }, "🟢 Contas a Receber"), h('button', { style:{flex:'1 1 170px',minHeight:42,borderRadius:10,fontWeight:700}, className: relatorioTab === "fatura" ? "active" : "", onClick: () => {setRelatorioTab("fatura");setRelatorioCategoriaSelecionada("");setMostrarTabelaRelatorio(false);} }, "💳 Fatura do Cartão")),
+            h('div', {
+              className: 'sub-nav launch-selected-nav launch-main-tabs',
+              style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', alignItems: 'stretch', gap: 10, marginBottom: 18, padding: 8, borderRadius: 12, background: 'var(--paper)', border: '1px solid var(--line)' }
+            },
+              h('button', { type:'button', className: 'launch-tab ' + (relatorioTab === "pagar" ? "active" : ""), onClick: () => {setRelatorioTab("pagar");setRelatorioCategoriaSelecionada("");setRelatorioDetalheSelecionado("");setMostrarTabelaRelatorio(false);}, style: { justifyContent: 'center', gap: 9, padding: '13px 10px', fontWeight: 700, borderRadius: 9, minHeight: 52 } }, h('span', { className: 'launch-tab-icon launch-tab-icon-pagar' }, h(ArrowDownCircle, { size: 27 })), h('span', { className: 'launch-tab-label' }, "Contas a Pagar")),
+              h('button', { type:'button', className: 'launch-tab ' + (relatorioTab === "receber" ? "active" : ""), onClick: () => {setRelatorioTab("receber");setRelatorioCategoriaSelecionada("");setRelatorioDetalheSelecionado("");setMostrarTabelaRelatorio(false);}, style: { justifyContent: 'center', gap: 9, padding: '13px 10px', fontWeight: 700, borderRadius: 9, minHeight: 52 } }, h('span', { className: 'launch-tab-icon launch-tab-icon-receber' }, h(ArrowUpCircle, { size: 27 })), h('span', { className: 'launch-tab-label' }, "Contas a Receber")),
+              h('button', { type:'button', className: 'launch-tab ' + (relatorioTab === "fatura" ? "active" : ""), onClick: () => {setRelatorioTab("fatura");setRelatorioCategoriaSelecionada("");setRelatorioDetalheSelecionado("");setMostrarTabelaRelatorio(false);}, style: { justifyContent: 'center', gap: 9, padding: '13px 10px', fontWeight: 700, borderRadius: 9, minHeight: 52 } }, h('span', { className: 'launch-tab-icon launch-tab-icon-cartao' }, h(CreditCard, { size: 27 })), h('span', { className: 'launch-tab-label' }, "Fatura do Cartão"))
+            ),
             h('div', { style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap',padding:'12px 16px',marginBottom:16,background:'var(--card)',border:'1px solid var(--line)',borderRadius:14} }, h('div',{style:{fontSize:11,fontWeight:700,color:'var(--ink-soft)',letterSpacing:'.08em',textTransform:'uppercase'}},'Competência selecionada'), h('div', { className: 'nav-month', style: { margin:0,background:'transparent' } }, h('button', { onClick: () => setMonth((m) => addMonths(m, -1)) }, h(ChevronLeft)), h('div', { className: 'month-label',style:{fontWeight:800,fontSize:16,minWidth:150,textAlign:'center'} }, formatMonthLabel(month)), h('button', { onClick: () => setMonth((m) => addMonths(m, 1)) }, h(ChevronRight)))),
 
             h('div', { style: { background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 14, padding: '18px', marginBottom: 18, display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: '14px', alignItems: 'flex-end', boxShadow:'0 4px 16px rgba(0,0,0,.035)' } },
