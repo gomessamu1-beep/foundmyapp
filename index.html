@@ -337,6 +337,7 @@
       const [relatorioDetalheSelecionado, setRelatorioDetalheSelecionado] = useState("");
       const [relatorioTipoGraficoBI, setRelatorioTipoGraficoBI] = useState("barras");
       const [mostrarLancamentosCategoriaBI, setMostrarLancamentosCategoriaBI] = useState(false);
+      const [mostrarTabelaRelatorio, setMostrarTabelaRelatorio] = useState(false);
       
       const [month, setMonth] = useState(() => sessionStorage.getItem('fatura-month-v1') || currentMonth());
       const [faturaAno, setFaturaAno] = useState(() => new Date().getFullYear().toString());
@@ -7523,7 +7524,7 @@
               h('div', { style: { fontSize: 18, fontWeight: 'bold' } }, "Relatórios Financeiros"),
               h('div', { className: 'export-buttons', style: { display: 'flex', gap: 6 } }, h('button', { type: 'button', className: 'action-btn', onClick: exportRelatorioExcel }, h(FileSpreadsheet, { size: 14 }), " Excel"), h('button', { type: 'button', className: 'action-btn', onClick: exportToPDF }, h(Printer, { size: 14 }), " Imprimir"))
             ),
-            h('div', { className: 'sub-nav' }, h('button', { className: relatorioTab === "pagar" ? "active" : "", onClick: () => {setRelatorioTab("pagar");setRelatorioCategoriaSelecionada("");} }, "🔴 Contas a Pagar"), h('button', { className: relatorioTab === "receber" ? "active" : "", onClick: () => {setRelatorioTab("receber");setRelatorioCategoriaSelecionada("");} }, "🟢 Contas a Receber"), h('button', { className: relatorioTab === "fatura" ? "active" : "", onClick: () => {setRelatorioTab("fatura");setRelatorioCategoriaSelecionada("");} }, "💳 Fatura do Cartão")),
+            h('div', { className: 'sub-nav' }, h('button', { className: relatorioTab === "pagar" ? "active" : "", onClick: () => {setRelatorioTab("pagar");setRelatorioCategoriaSelecionada("");setMostrarTabelaRelatorio(false);} }, "🔴 Contas a Pagar"), h('button', { className: relatorioTab === "receber" ? "active" : "", onClick: () => {setRelatorioTab("receber");setRelatorioCategoriaSelecionada("");setMostrarTabelaRelatorio(false);} }, "🟢 Contas a Receber"), h('button', { className: relatorioTab === "fatura" ? "active" : "", onClick: () => {setRelatorioTab("fatura");setRelatorioCategoriaSelecionada("");setMostrarTabelaRelatorio(false);} }, "💳 Fatura do Cartão")),
             h('div', { className: 'nav-month', style: { marginBottom: 16 } }, h('button', { onClick: () => setMonth((m) => addMonths(m, -1)) }, h(ChevronLeft)), h('div', { className: 'month-label' }, formatMonthLabel(month)), h('button', { onClick: () => setMonth((m) => addMonths(m, 1)) }, h(ChevronRight))),
 
             h('div', { style: { background: '#FAF8F2', border: '1px solid var(--line)', borderRadius: 6, padding: '12px 16px', marginBottom: 16, display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: '16px', alignItems: 'flex-end' } },
@@ -7539,14 +7540,16 @@
             ),
 
             relatorioPainelBI,
-            relatorioTab === "fatura" && h(React.Fragment,null,
+            h('div',{style:{display:'flex',justifyContent:'flex-start',margin:'0 0 14px'}},h('button',{type:'button',className:'action-btn',onClick:()=>setMostrarTabelaRelatorio(v=>!v),style:{display:'inline-flex',alignItems:'center',gap:8}},mostrarTabelaRelatorio?'Ocultar lançamentos':'Exibir lançamentos')),
+
+            relatorioTab === "fatura" && mostrarTabelaRelatorio && h(React.Fragment,null,
               h('div',{className:'total-mes num'},showMoney(faturaFiltradaRelatorio.reduce((s,p)=>s+Number(p.valorParcela||0),0))),
               h('div',{className:'total-sub',style:{marginBottom:12}},'Relatório exclusivo de compras e parcelas do cartão para '+formatMonthLabel(month)+' ('+faturaFiltradaRelatorio.length+' itens)'),
               h('table',null,h('thead',null,h('tr',null,h('th',null,'Data da compra'),h('th',null,'Descrição'),h('th',null,'Cartão'),h('th',null,'Categoria'),h('th',{className:'center'},'Parcela'),h('th',{className:'right'},'Valor'))),
                 h('tbody',null,faturaFiltradaRelatorio.length===0?h('tr',null,h('td',{colSpan:6,style:{textAlign:'center'}},'Nenhuma compra encontrada nesta competência.')):faturaFiltradaRelatorio.map((p,i)=>h('tr',{key:String(p.id||i)+'-'+i},h('td',null,formatDateBR(p.dataCompra)),h('td',null,p.descricao||'—'),h('td',null,(cartoes.find(c=>String(c.id)===String(p.cartaoId))||{}).nome||'—'),h('td',null,getCategoria(p.categoriaId)?.nome||'Sem categoria'),h('td',{className:'center'},p.recorrente?'Recorrente':String(p.index||1)+'/'+String(p.parcelas||1)),h('td',{className:'right num'},showMoney(p.valorParcela)))))
               )
             ),
-            relatorioTab === "pagar" && h(React.Fragment, null,
+            relatorioTab === "pagar" && mostrarTabelaRelatorio && h(React.Fragment, null,
               h('div', { className: 'total-mes num' }, showMoney(totalMesPagarRelatorio)), h('div', { className: 'total-sub', style: { marginBottom: 12 } }, `Total de Contas a Pagar filtradas para ${formatMonthLabel(month)} (${contasPagarFiltradasRelatorio.length} itens)`),
               h('table', null,
                 h('thead', null, h('tr', null, h('th', null, "Data"), h('th', null, "Descrição / Obs"), h('th', null, "Categoria"), h('th', { className: 'center' }, "Parcela"), h('th', { className: 'center' }, "Status / Baixa"), h('th', { className: 'right' }, "Valor"))),
@@ -7556,7 +7559,7 @@
                 h('tfoot', null, h('tr', { style: { fontWeight: 'bold', background: '#F2EFE9' } }, h('td', { colSpan: '5', style: { textAlign: 'right' } }, "Total Filtrado:"), h('td', { className: 'right num' }, showMoney(totalMesPagarRelatorio))))
               )
             ),
-            relatorioTab === "receber" && h(React.Fragment, null,
+            relatorioTab === "receber" && mostrarTabelaRelatorio && h(React.Fragment, null,
               h('div', { className: 'total-mes num' }, showMoney(totalMesReceberRelatorio)), h('div', { className: 'total-sub', style: { marginBottom: 12 } }, `Total de Contas a Receber filtradas para ${formatMonthLabel(month)} (${contasReceberFiltradasRelatorio.length} itens)`),
               h('table', null,
                 h('thead', null, h('tr', null, h('th', null, "Data"), h('th', null, "Descrição / Obs"), h('th', null, "Categoria"), h('th', { className: 'center' }, "Parcela"), h('th', { className: 'center' }, "Status / Baixa"), h('th', { className: 'right' }, "Valor"))),
