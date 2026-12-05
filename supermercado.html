@@ -48,19 +48,14 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 <body>
 <header><div class="brand">🛒 Meu Supermercado</div><div class="sub">Módulo integrado à plataforma FoundMyApp</div><a class="back-home" href="./index.html" aria-label="Voltar ao FoundMyApp">← Voltar ao FoundMyApp</a></header>
 <main>
-<section id="authPanel" class="panel">
-<h2>Acesse sua conta</h2><p class="muted">Crie uma conta ou entre para sincronizar suas compras na nuvem.</p>
-<div class="grid"><div class="field wide"><label>E-mail</label><input id="email" type="email" autocomplete="email" placeholder="seu@email.com"></div><div class="field wide"><label>Senha</label><input id="password" type="password" autocomplete="current-password" placeholder="Mínimo de 6 caracteres"></div></div>
-<div class="actions" style="margin-top:12px"><button id="loginBtn">Entrar</button><button class="secondary" id="signupBtn">Criar conta</button></div>
-<div id="authMsg" class="muted" style="margin-top:10px"></div>
-</section>
+<div id="startupStatus" class="panel muted">Conectando ao FoundMyApp...</div>
 <section id="appPanel" class="hidden">
 <div class="panel statgrid">
 <div class="stat"><small>Total da lista atual</small><strong id="currentTotal">R$ 0,00</strong></div>
 <div class="stat"><small>Itens na lista</small><strong id="itemCount">0</strong></div>
 </div>
 <nav class="tabs">
-<button class="active" data-tab="lista">🛒 Minha lista</button><button data-tab="historico">📊 Histórico e preços</button><button data-tab="cadastros">⚙️ Cadastros</button><button data-tab="conta">Conta</button>
+<button class="active" data-tab="lista">🛒 Minha lista</button><button data-tab="historico">📊 Histórico e preços</button><button data-tab="cadastros">⚙️ Cadastros</button>
 </nav>
 <section id="tab-lista">
 <div class="panel">
@@ -123,7 +118,7 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
   <div class="panel"><h3>Marcas cadastradas</h3><div id="supermarketBrandsList" class="muted">Carregando...</div></div>
  </div>
 </section>
-<section id="tab-conta" class="hidden"><div class="panel"><h2>Sua conta</h2><p id="userEmail" class="muted"></p><button id="logoutBtn" class="danger">Sair da conta</button></div></section>
+
 </section>
 <footer>Meu Supermercado · Dados sincronizados com segurança na nuvem<br>Pesquisa de produtos: Open Food Facts</footer>
 </main>
@@ -133,8 +128,8 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 const SUPABASE_URL='https://odvntvvcgdoerewytvum.supabase.co';
 const SUPABASE_KEY='sb_publishable_IssO3agsbMYN_V243zTbTg_Flm5TFZF';
 if(!window.supabase?.createClient){
- const authMessage=document.getElementById('authMsg');
- if(authMessage)authMessage.textContent='Não foi possível carregar o serviço de conexão. Atualize a página; se persistir, verifique a conexão com a internet.';
+ const status=document.getElementById('startupStatus');
+ if(status)status.textContent='Não foi possível conectar ao FoundMyApp. Atualize a página e tente novamente.';
  throw new Error('Biblioteca de conexão não carregada.');
 }
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -143,22 +138,8 @@ const $=id=>document.getElementById(id);
 const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const msg=(id,text,error=false)=>{const el=$(id);el.textContent=text;el.className=error?'muted error':'muted success';};
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function runAuth(mode){
- const email=$('email').value.trim(),password=$('password').value;
- if(!email||password.length<6){msg('authMsg','Informe um e-mail válido e senha com pelo menos 6 caracteres.',true);return}
- msg('authMsg','Aguarde...');
- let result;
- try{
-  result=mode==='signup'?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});
- }catch(error){msg('authMsg','Falha de conexão: '+(error?.message||'tente novamente.'),true);return}
- if(result.error){msg('authMsg',result.error.message,true);return}
- if(mode==='signup'&&!result.data.session){msg('authMsg','Conta criada! Confirme seu e-mail e depois entre.');return}
- await boot();
-}
-$('loginBtn').onclick=()=>runAuth('login');$('signupBtn').onclick=()=>runAuth('signup');
-$('logoutBtn').onclick=async()=>{await db.auth.signOut();location.reload()};
 function activateTab(tab,save=true){
- const allowed=['lista','historico','cadastros','conta'];
+ const allowed=['lista','historico','cadastros'];
  if(!allowed.includes(tab))tab='lista';
  document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));
  allowed.forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==tab));
@@ -223,11 +204,11 @@ async function boot(){
  const {data,error}=await db.auth.getUser();
  if(error)throw error;
  user=data?.user||null;
- if(!user)return;
- $('authPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');$('userEmail').textContent=user.email||'';
+ if(!user)throw new Error('Sessão não encontrada. Entre no FoundMyApp e abra novamente o Supermercado.');
+ $('startupStatus').classList.add('hidden');$('appPanel').classList.remove('hidden');
  await loadCurrentList();
  const requestedTab=new URLSearchParams(location.search).get('tab');
- let lastTab=['lista','historico','cadastros','conta'].includes(requestedTab)?requestedTab:'lista';
+ let lastTab=['lista','historico','cadastros'].includes(requestedTab)?requestedTab:'lista';
  if(!requestedTab){
   try{lastTab=localStorage.getItem('meuSupermercado:lastTab:'+user.id)||'lista'}catch(e){}
  }
@@ -575,14 +556,18 @@ $('scanBtn').onclick=async()=>{
  }catch(e){box.textContent='Não foi possível acessar a câmera. Verifique a permissão do navegador e use HTTPS.'}
 };
 function showStartupError(error){
- const message='Não foi possível abrir o Supermercado: '+(error?.message||'falha ao iniciar a sessão.');
- const target=$('authMsg');
- if(target){target.textContent=message;target.className='muted error'}
+ const target=$('startupStatus');
+ if(target){target.textContent='Não foi possível abrir o Supermercado: '+(error?.message||'falha ao iniciar a sessão.');target.classList.remove('hidden');target.classList.add('error')}
  console.error('[Meu Supermercado] Falha na inicialização:',error);
 }
 db.auth.onAuthStateChange((_event,session)=>{
  if(session&&!user)boot().catch(showStartupError);
- if(!session&&user){user=null;location.reload()}
+ if(!session&&user){
+  user=null;
+  $('appPanel').classList.add('hidden');
+  $('startupStatus').textContent='Sua sessão do FoundMyApp foi encerrada. Entre novamente no FoundMyApp para continuar.';
+  $('startupStatus').classList.remove('hidden');
+ }
 });
 (async()=>{
  try{
