@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#123b2a"><title>FoundMyApp · Meu Supermercado</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--green:#244328;--green2:#356044;--ink:#262117;--muted:#6B6355;--bg:#ECE8DD;--line:#D8D0BC;--white:#FAF8F2;--red:#8C3B2E}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial;color:var(--ink)}
+header{background:var(--green);color:#fff;padding:18px max(16px,calc((100% - 980px)/2));position:sticky;top:0;z-index:5;box-shadow:0 3px 12px #0002}
+.brand{font-size:21px;font-weight:800;letter-spacing:-.5px}.sub{font-size:12px;opacity:.8;margin-top:2px}
+main{max-width:1180px;margin:auto;padding:18px 14px 48px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 2px 8px #0f172a08}
+h2{font-size:17px;margin:0 0 12px}h3{font-size:14px;margin:0 0 8px}.muted{color:var(--muted);font-size:13px}
+input,select,button{font:inherit}input,select{width:100%;padding:12px;border:1px solid #cbd5d0;border-radius:10px;background:#fff;color:var(--ink);min-width:0}
+label{display:block;font-size:12px;color:#475569;font-weight:650;margin:0 0 5px}.field{min-width:0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid .wide{grid-column:1/-1}
+button{border:0;border-radius:10px;padding:11px 14px;font-weight:700;cursor:pointer;background:var(--green);color:#fff}
+button.secondary{background:#e8f1eb;color:var(--green)}button.danger{background:#fee2e2;color:#991b1b}button:disabled{opacity:.5;cursor:not-allowed}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.tabs{display:flex;gap:7px;overflow:auto;margin:0 0 14px;padding-bottom:3px}.tabs button{white-space:nowrap;background:#e6eee8;color:#28533a}.tabs button.active{background:var(--green);color:#fff}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}.rowname{font-weight:650;font-size:14px}.price{font-weight:800;white-space:nowrap}
+.total{font-size:25px;font-weight:850;color:var(--green)}.statgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.stat{background:#f0f7f1;border-radius:12px;padding:13px}.stat small{display:block;color:var(--muted);font-size:12px}.stat strong{font-size:20px;color:var(--green)}
+.hidden{display:none!important}.notice{padding:11px;border-radius:10px;background:#eff6ff;color:#1e40af;font-size:13px;margin-bottom:12px}.error{background:#fef2f2;color:#991b1b}.success{background:#f0fdf4;color:#166534}
+.itemleft{display:flex;align-items:flex-start;gap:9px;min-width:0}.itemleft input{width:18px;margin-top:3px}.itemmeta{font-size:12px;color:var(--muted);margin-top:3px}.strike{text-decoration:line-through;color:#94a3b8}
+#scannerBox{width:100%;min-height:180px;background:#0f172a;border-radius:12px;color:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:10px 0}
+#labelScanner{background:#f8fbf8;border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}
+#labelScanner video{width:100%;max-height:55vh;object-fit:cover;border-radius:9px;background:#0f172a}
+#labelScanner .scan-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+#labelScanner .scan-actions button{flex:1}
+#labelScanStatus{font-size:13px;margin-top:8px}
+.product-preview{display:flex;gap:12px;align-items:center;margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#f8fbf8}
+.product-preview img{width:82px;height:82px;object-fit:contain;border-radius:9px;background:#fff}
+.product-thumb{width:48px;height:48px;object-fit:contain;border-radius:8px;background:#fff;border:1px solid var(--line)}
+.lookup-status{font-size:13px;margin-top:8px}
+.image-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:9px;margin-top:12px}.image-result{border:1px solid var(--line);border-radius:10px;padding:8px;background:#fff;min-width:0}.image-result img{width:100%;height:105px;object-fit:contain;background:#f8faf8;border-radius:7px}.image-result .itemmeta{height:32px;overflow:hidden}.image-result button{width:100%;padding:8px;font-size:12px;margin-top:6px}.image-result a{display:block;font-size:11px;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
+@media(max-width:560px){main{padding:12px 10px 35px}.panel{padding:13px;border-radius:13px}.grid{grid-template-columns:1fr 1fr}.brand{font-size:19px}.actions button{flex:1}.total{font-size:22px}}
+</style>
+</head>
+<body>
+<header><div class="brand">🛒 Meu Supermercado</div><div class="sub">Módulo integrado à plataforma FoundMyApp</div></header>
+<main>
+<section id="authPanel" class="panel">
+<h2>Acesse sua conta</h2><p class="muted">Crie uma conta ou entre para sincronizar suas compras na nuvem.</p>
+<div class="grid"><div class="field wide"><label>E-mail</label><input id="email" type="email" autocomplete="email" placeholder="seu@email.com"></div><div class="field wide"><label>Senha</label><input id="password" type="password" autocomplete="current-password" placeholder="Mínimo de 6 caracteres"></div></div>
+<div class="actions" style="margin-top:12px"><button id="loginBtn">Entrar</button><button class="secondary" id="signupBtn">Criar conta</button></div>
+<div id="authMsg" class="muted" style="margin-top:10px"></div>
+</section>
+<section id="appPanel" class="hidden">
+<div class="panel statgrid">
+<div class="stat"><small>Total da lista atual</small><strong id="currentTotal">R$ 0,00</strong></div>
+<div class="stat"><small>Itens na lista</small><strong id="itemCount">0</strong></div>
+</div>
+<nav class="tabs">
+<button class="active" data-tab="lista">🛒 Minha lista</button><button data-tab="produtos">📦 Produtos</button><button data-tab="historico">📊 Histórico e preços</button><button data-tab="cadastros">⚙️ Cadastros</button><button data-tab="conta">Conta</button>
+</nav>
+<section id="tab-lista">
+<div class="panel">
+<h2>Lista de compras</h2>
+<div class="grid"><div class="field"><label>Nome da lista</label><input id="listName" placeholder="Compra da semana"></div><div class="field"><label>Supermercado</label><input id="storeName" placeholder="Nome da loja"></div></div>
+<div class="actions" style="margin-top:10px"><button id="newListBtn" class="secondary">Nova lista</button><button id="finishBtn">Finalizar compra</button></div>
+</div>
+<div class="panel">
+<h2>Adicionar item</h2>
+<div class="grid">
+<div class="field wide"><label>Produto</label><input id="itemName" placeholder="Ex.: Arroz 5 kg"></div>
+<div class="field"><label>Quantidade</label><input id="itemQty" type="number" min="0.001" step="0.001" value="1"></div>
+<div class="field"><label>Preço unitário (R$)</label><input id="itemPrice" type="number" min="0" step="0.01" placeholder="0,00"></div>
+<div class="field wide"><label>Código de barras (opcional)</label><input id="itemBarcode" inputmode="numeric" placeholder="EAN-13 / EAN-8"></div>
+</div>
+<div class="actions" style="margin-top:10px"><button id="addItemBtn">Adicionar à lista</button><button class="secondary" id="lookupBarcodeBtn">Buscar produto</button><button class="secondary" id="scanBtn">Ler código de barras</button></div>
+<div id="scannerBox" class="hidden">A câmera será ativada aqui</div>
+<div class="muted" id="scanHelp">Escaneie ou digite o código e busque o produto na internet para preencher nome, marca e foto.</div>
+<div id="lookupStatus" class="lookup-status muted"></div>
+<div id="productPreview" class="product-preview hidden"><img id="productPreviewImage" alt="Foto do produto"><div><strong id="productPreviewName"></strong><div id="productPreviewBrand" class="itemmeta"></div><div class="itemmeta">Informações encontradas na internet. Confira antes de adicionar.</div></div></div>
+</div>
+<div class="panel"><h2>Itens da compra</h2><div id="listItems"><p class="muted">Carregando lista...</p></div><div class="row"><strong>Total previsto</strong><strong class="total" id="listTotal">R$ 0,00</strong></div></div>
+</section>
+<section id="tab-produtos" class="hidden">
+<div class="panel"><div class="row" style="align-items:center;justify-content:space-between;gap:10px"><h2>Cadastro de produtos</h2><button id="newProductBtn">+ Novo produto</button></div><p class="muted">Cadastre produtos mesmo que ainda não tenham sido incluídos em uma compra.</p><div class="grid"><div class="field wide"><label>Buscar produto ou código</label><input id="productSearch" placeholder="Digite nome ou código de barras"></div></div><div id="productsList" style="margin-top:10px"></div>
+<div id="productEditor" class="panel hidden" style="margin-top:14px;background:#f8fbf8">
+<h3 id="productEditorTitle">Cadastrar produto</h3>
+<div class="grid">
+<div class="field wide"><label>Nome do produto</label><input id="editProductName" placeholder="Nome do produto"></div>
+<div class="field"><label>Marca</label><input id="editProductBrand" list="supermarketBrandOptions" placeholder="Marca"><datalist id="supermarketBrandOptions"></datalist></div>
+<div class="field"><label>Categoria</label><input id="editProductCategory" list="supermarketCategoryOptions" placeholder="Categoria"><datalist id="supermarketCategoryOptions"></datalist></div>
+<div class="field wide"><label>Código de barras</label><input id="editProductBarcode" inputmode="numeric" placeholder="Código de barras"></div>
+<div class="field wide"><button type="button" class="secondary" id="readShelfLabelBtn">📷 Ler etiqueta do supermercado</button><div id="labelScanner" class="hidden"><video id="labelVideo" autoplay playsinline muted></video><div class="scan-actions"><button type="button" id="captureLabelBtn">Capturar e preencher</button><button type="button" class="secondary" id="closeLabelScannerBtn">Fechar câmera</button></div><div id="labelScanStatus" class="muted">Aponte a câmera para a etiqueta e toque em Capturar e preencher.</div></div></div>
+<div class="field wide"><label>Link da foto (URL)</label><input id="editProductImage" placeholder="https://..."></div>
+<div class="field wide"><button type="button" class="secondary" id="searchProductImagesBtn">Buscar fotos na Open Food Facts</button><div id="imageSearchStatus" class="lookup-status muted"></div><div id="imageSearchResults" class="image-results"></div></div>
+</div>
+<div class="actions" style="margin-top:10px"><button id="saveProductBtn">Cadastrar produto</button><button class="secondary" id="cancelProductEditBtn">Cancelar</button></div>
+<div id="productEditorMsg" class="muted" style="margin-top:8px"></div>
+</div>
+</div>
+</section>
+<section id="tab-historico" class="hidden">
+<div class="panel"><h2>Histórico de compras</h2><div id="historyList"><p class="muted">Carregando histórico...</p></div></div>
+<div class="panel"><h2>Comparação de preços</h2><p class="muted">Veja o menor e o maior preço registrado para cada produto nas suas compras finalizadas.</p><div id="priceCompare"></div></div>
+</section>
+<section id="tab-cadastros" class="hidden">
+ <div class="panel"><h2>Cadastros auxiliares</h2><p class="muted">Padronize marcas e categorias para utilizar no cadastro dos produtos.</p>
+  <div class="grid">
+   <div class="field"><label>Nova categoria</label><input id="newSupermarketCategory" placeholder="Ex.: Mercearia"></div>
+   <div class="field" style="align-self:end"><button id="addSupermarketCategoryBtn" type="button">Adicionar categoria</button></div>
+   <div class="field"><label>Nova marca</label><input id="newSupermarketBrand" placeholder="Ex.: Nestlé"></div>
+   <div class="field" style="align-self:end"><button id="addSupermarketBrandBtn" type="button">Adicionar marca</button></div>
+  </div>
+ </div>
+ <div class="grid">
+  <div class="panel"><h3>Categorias cadastradas</h3><div id="supermarketCategoriesList" class="muted">Carregando...</div></div>
+  <div class="panel"><h3>Marcas cadastradas</h3><div id="supermarketBrandsList" class="muted">Carregando...</div></div>
+ </div>
+</section>
+<section id="tab-conta" class="hidden"><div class="panel"><h2>Sua conta</h2><p id="userEmail" class="muted"></p><button id="logoutBtn" class="danger">Sair da conta</button></div></section>
+</section>
+<footer>Meu Supermercado · Dados sincronizados com segurança na nuvem<br>Pesquisa de produtos: Open Food Facts</footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+const SUPABASE_URL='https://odvntvvcgdoerewytvum.supabase.co';
+const SUPABASE_KEY='sb_publishable_IssO3agsbMYN_V243zTbTg_Flm5TFZF';
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let user=null, currentList=null, items=[], products=[], purchases=[];
+const $=id=>document.getElementById(id);
+const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const msg=(id,text,error=false)=>{const el=$(id);el.textContent=text;el.className=error?'muted error':'muted success';};
+const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function runAuth(mode){
+ const email=$('email').value.trim(),password=$('password').value;
+ if(!email||password.length<6){msg('authMsg','Informe um e-mail válido e senha com pelo menos 6 caracteres.',true);return}
+ msg('authMsg','Aguarde...');
+ const result=mode==='signup'?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});
+ if(result.error){msg('authMsg',result.error.message,true);return}
+ if(mode==='signup'&&!result.data.session){msg('authMsg','Conta criada! Confirme seu e-mail e depois entre.');return}
+ await boot();
+}
+$('loginBtn').onclick=()=>runAuth('login');$('signupBtn').onclick=()=>runAuth('signup');
+$('logoutBtn').onclick=async()=>{await db.auth.signOut();location.reload()};
+function activateTab(tab,save=true){
+ const allowed=['lista','produtos','historico','cadastros','conta'];
+ if(!allowed.includes(tab))tab='lista';
+ document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));
+ allowed.forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==tab));
+ if(save&&user?.id){try{localStorage.setItem('meuSupermercado:lastTab:'+user.id,tab)}catch(e){}}
+ if(tab==='produtos')loadProducts();
+ if(tab==='historico')loadHistory();
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>activateTab(b.dataset.tab));
+let foundProduct=null;
+function showProductPreview(product){
+ const preview=$('productPreview');
+ if(!product){preview.classList.add('hidden');return}
+ $('productPreviewName').textContent=product.name||'Produto encontrado';
+ $('productPreviewBrand').textContent=product.brand||'';
+ const img=$('productPreviewImage');
+ if(product.image_url){img.src=product.image_url;img.style.display='block'}else{img.removeAttribute('src');img.style.display='none'}
+ preview.classList.remove('hidden');
+}
+async function lookupBarcode(){
+ const barcode=$('itemBarcode').value.replace(/\D/g,'');
+ if(barcode.length<8){$('lookupStatus').textContent='Digite ou escaneie um código de barras válido.';return}
+ $('itemBarcode').value=barcode;
+ $('lookupStatus').textContent='Consultando a base de produtos...';
+ foundProduct=null;
+ try{
+  const fields='code,product_name,product_name_pt,product_name_en,generic_name,generic_name_pt,brands,categories,image_front_url,image_front_small_url,image_url,selected_images,images,quantity';
+  const url='https://world.openfoodfacts.org/api/v3/product/'+encodeURIComponent(barcode)+'?product_type=all&fields='+fields;
+  const response=await fetch(url,{headers:{Accept:'application/json'}});
+  if(!response.ok)throw new Error('A consulta não respondeu. Tente novamente.');
+  const data=await response.json();
+  const p=data.product;
+  if(!p||data.status==='failure'||data.status===0){
+   $('lookupStatus').textContent='Produto não encontrado na base online. Você pode preencher o cadastro manualmente.';
+   showProductPreview(null);return;
+  }
+  // A base possui fotos em formatos diferentes; tenta todas as imagens frontais disponíveis.
+  const front=p.images?.front||{};
+  const frontRevision=front.rev||front.pt?.rev||front.en?.rev||front.xx?.rev;
+  const imageCandidates=[
+   p.image_front_url,p.image_front_small_url,p.image_url,
+   p.selected_images?.front?.display?.pt,p.selected_images?.front?.display?.en,p.selected_images?.front?.display?.xx,
+   p.selected_images?.front?.small?.pt,p.selected_images?.front?.small?.en,p.selected_images?.front?.small?.xx,
+   p.selected_images?.front?.thumb?.pt,p.selected_images?.front?.thumb?.en,p.selected_images?.front?.thumb?.xx,
+   front.pt?.url,front.en?.url,front.xx?.url,front.url,
+   frontRevision?('https://images.openfoodfacts.org/images/products/'+barcode.split('').join('/')+'/front.'+frontRevision+'.400.jpg'):null
+  ];
+  const image=imageCandidates.find(v=>typeof v==='string'&&/^https?:\/\//i.test(v))||null;
+  const name=p.product_name_pt||p.product_name||p.product_name_en||p.generic_name_pt||p.generic_name||'';
+  foundProduct={barcode,name,brand:(p.brands||'').split(',')[0].trim(),category:(p.categories||'').split(',')[0].trim(),image_url:image||null};
+  if(name)$('itemName').value=name;
+  showProductPreview(foundProduct);
+  $('lookupStatus').textContent=name?'Produto localizado! Confira os dados e adicione à lista.':'Código localizado, mas sem nome cadastrado. Preencha o nome manualmente.';
+ }catch(error){
+  $('lookupStatus').textContent='Não foi possível consultar a internet agora. Verifique a conexão e tente novamente.';
+  showProductPreview(null);
+ }
+}
+$('lookupBarcodeBtn').onclick=lookupBarcode;
+$('itemBarcode').addEventListener('change',()=>{if($('itemBarcode').value.trim())lookupBarcode()});
+async function boot(){
+ const {data:{user:u}}=await db.auth.getUser();user=u;
+ if(!user)return;
+ $('authPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');$('userEmail').textContent=user.email;
+ await loadCurrentList();
+ let lastTab='lista';
+ try{lastTab=localStorage.getItem('meuSupermercado:lastTab:'+user.id)||'lista'}catch(e){}
+ activateTab(lastTab,false);
+}
+async function loadCurrentList(){
+ let {data,error}=await db.from('shopping_lists').select('*').eq('user_id',user.id).eq('status','open').order('created_at',{ascending:false}).limit(1);
+ if(error){alert(error.message);return}
+ currentList=data?.[0]||null;
+ if(!currentList){const r=await db.from('shopping_lists').insert({user_id:user.id,name:'Minha compra'}).select().single();if(r.error){alert(r.error.message);return}currentList=r.data}
+ $('listName').value=currentList.name||'';$('storeName').value=currentList.store_name||'';
+ await loadItems();
+}
+async function loadItems(){
+ const r=await db.from('shopping_list_items').select('*').eq('user_id',user.id).eq('list_id',currentList.id).order('created_at');
+ if(r.error){alert(r.error.message);return}items=r.data||[];renderItems();
+}
+function renderItems(){
+ $('listItems').innerHTML=items.length?items.map(i=>'<div class="row"><div class="itemleft"><input type="checkbox" '+(i.checked?'checked':'')+' onchange="toggleItem(\''+i.id+'\',this.checked)"><div><div class="rowname '+(i.checked?'strike':'')+'">'+safe(i.name)+'</div><div class="itemmeta">'+Number(i.quantity)+' × '+money(i.unit_price)+'</div></div></div><div style="text-align:right"><div class="price">'+money(i.quantity*i.unit_price)+'</div><button class="danger" style="padding:5px 9px;margin-top:5px" onclick="removeItem(\''+i.id+'\')">Remover</button></div></div>').join(''):'<p class="muted">Sua lista está vazia. Adicione o primeiro produto acima.</p>';
+ const total=items.reduce((s,i)=>s+Number(i.quantity)*Number(i.unit_price),0);$('listTotal').textContent=money(total);$('currentTotal').textContent=money(total);$('itemCount').textContent=items.length;
+}
+window.toggleItem=async(id,checked)=>{const r=await db.from('shopping_list_items').update({checked}).eq('id',id).eq('user_id',user.id);if(r.error)alert(r.error.message);await loadItems()};
+window.removeItem=async id=>{if(!confirm('Remover este item da lista?'))return;const r=await db.from('shopping_list_items').delete().eq('id',id).eq('user_id',user.id);if(r.error)alert(r.error.message);await loadItems()};
+$('addItemBtn').onclick=async()=>{
+ const name=$('itemName').value.trim(),quantity=Number($('itemQty').value||1),unit_price=Number($('itemPrice').value||0),barcode=$('itemBarcode').value.trim();
+ if(!name||quantity<=0||unit_price<0){alert('Informe produto, quantidade e preço válidos.');return}
+ let product_id=null, existingProduct=null;
+ if(barcode){
+  const existing=await db.from('products').select('*').eq('user_id',user.id).eq('barcode',barcode).maybeSingle();
+  if(existing.error){alert(existing.error.message);return}
+  existingProduct=existing.data;
+  const productData={user_id:user.id,barcode,name,brand:foundProduct?.barcode===barcode?(foundProduct.brand||existingProduct?.brand||null):(existingProduct?.brand||null),category:foundProduct?.barcode===barcode?(foundProduct.category||existingProduct?.category||null):(existingProduct?.category||null),image_url:foundProduct?.barcode===barcode?(foundProduct.image_url||existingProduct?.image_url||null):(existingProduct?.image_url||null)};
+  const saved=await db.from('products').upsert(productData,{onConflict:'user_id,barcode'}).select('id').maybeSingle();
+  if(saved.error){alert('Não foi possível salvar o cadastro do produto: '+saved.error.message);return}
+  product_id=saved.data?.id||existingProduct?.id||null;
+ }
+ const r=await db.from('shopping_list_items').insert({user_id:user.id,list_id:currentList.id,product_id,barcode:barcode||null,name,quantity,unit_price});
+ if(r.error){alert(r.error.message);return}
+ foundProduct=null;showProductPreview(null);$('lookupStatus').textContent='';
+ ['itemName','itemPrice','itemBarcode'].forEach(id=>$(id).value='');$('itemQty').value='1';await loadItems();
+};
+$('newListBtn').onclick=async()=>{
+ if(items.length&&!confirm('Criar uma nova lista? A lista atual continuará salva como aberta.'))return;
+ const name=$('listName').value.trim()||'Minha compra',store_name=$('storeName').value.trim();
+ await db.from('shopping_lists').update({name,store_name}).eq('id',currentList.id).eq('user_id',user.id);
+ const r=await db.from('shopping_lists').insert({user_id:user.id,name:'Nova compra',status:'open'}).select().single();if(r.error){alert(r.error.message);return}currentList=r.data;await loadCurrentList();
+};
+$('listName').onchange=async()=>{if(currentList)await db.from('shopping_lists').update({name:$('listName').value}).eq('id',currentList.id).eq('user_id',user.id)};
+$('storeName').onchange=async()=>{if(currentList)await db.from('shopping_lists').update({store_name:$('storeName').value}).eq('id',currentList.id).eq('user_id',user.id)};
+$('finishBtn').onclick=async()=>{
+ if(!items.length){alert('Adicione itens antes de finalizar.');return}
+ const store_name=$('storeName').value.trim(),total=items.reduce((s,i)=>s+Number(i.quantity)*Number(i.unit_price),0);
+ if(!confirm('Finalizar compra de '+money(total)+'?'))return;
+ const p=await db.from('purchases').insert({user_id:user.id,list_id:currentList.id,store_name:store_name||null,total}).select().single();if(p.error){alert(p.error.message);return}
+ const rows=items.map(i=>({user_id:user.id,purchase_id:p.data.id,product_id:i.product_id,barcode:i.barcode,name:i.name,quantity:i.quantity,unit_price:i.unit_price,subtotal:Number(i.quantity)*Number(i.unit_price)}));
+ const ins=await db.from('purchase_items').insert(rows);if(ins.error){alert(ins.error.message);return}
+ await db.from('shopping_lists').update({status:'completed',completed_at:new Date().toISOString(),store_name}).eq('id',currentList.id).eq('user_id',user.id);
+ alert('Compra salva no histórico!');currentList=null;await loadCurrentList();await loadHistory();
+};
+async function loadSupermarketMasters(){
+ const [cats,brands]=await Promise.all([
+  db.from('supermarket_categories').select('*').eq('user_id',user.id).eq('active',true).order('name'),
+  db.from('supermarket_brands').select('*').eq('user_id',user.id).eq('active',true).order('name')
+ ]);
+ if(cats.error||brands.error){const err=cats.error||brands.error;['supermarketCategoriesList','supermarketBrandsList'].forEach(id=>{if($(id))$(id).textContent=err.message});return}
+ const categoryRows=cats.data||[],brandRows=brands.data||[];
+ $('supermarketCategoriesList').innerHTML=categoryRows.length?categoryRows.map(x=>'<div class="row"><span>'+safe(x.name)+'</span><button class="danger" style="padding:5px 9px" onclick="deleteSupermarketMaster(\'supermarket_categories\',\''+x.id+'\')">Excluir</button></div>').join(''):'<p class="muted">Nenhuma categoria cadastrada.</p>';
+ $('supermarketBrandsList').innerHTML=brandRows.length?brandRows.map(x=>'<div class="row"><span>'+safe(x.name)+'</span><button class="danger" style="padding:5px 9px" onclick="deleteSupermarketMaster(\'supermarket_brands\',\''+x.id+'\')">Excluir</button></div>').join(''):'<p class="muted">Nenhuma marca cadastrada.</p>';
+ $('supermarketCategoryOptions').innerHTML=categoryRows.map(x=>'<option value="'+safe(x.name)+'"></option>').join('');
+ $('supermarketBrandOptions').innerHTML=brandRows.map(x=>'<option value="'+safe(x.name)+'"></option>').join('');
+}
+window.deleteSupermarketMaster=async(table,id)=>{
+ if(!confirm('Excluir este cadastro auxiliar? Os produtos já cadastrados não serão apagados.'))return;
+ const r=await db.from(table).delete().eq('id',id).eq('user_id',user.id);
+ if(r.error){alert(r.error.message);return}
+ await loadSupermarketMasters();
+};
+async function addSupermarketMaster(table,inputId){
+ const name=$(inputId).value.trim();
+ if(!name){alert('Informe um nome.');return}
+ const r=await db.from(table).insert({user_id:user.id,name});
+ if(r.error){alert(r.error.code==='23505'?'Este cadastro já existe.':r.error.message);return}
+ $(inputId).value='';await loadSupermarketMasters();
+}
+$('addSupermarketCategoryBtn').onclick=()=>addSupermarketMaster('supermarket_categories','newSupermarketCategory');
+$('addSupermarketBrandBtn').onclick=()=>addSupermarketMaster('supermarket_brands','newSupermarketBrand');
+let editingProductId=null;
+async function loadProducts(){
+ const term=$('productSearch').value.trim();let q=db.from('products').select('*').eq('user_id',user.id).order('name').limit(100);
+ if(term)q=q.or('name.ilike.%'+term+'%,barcode.ilike.%'+term+'%');
+ const r=await q;if(r.error){$('productsList').textContent=r.error.message;return}products=r.data||[];
+ $('productsList').innerHTML=products.length?products.map(p=>'<div class="row">'+(p.image_url?'<img class="product-thumb" src="'+safe(p.image_url)+'" alt="Foto de '+safe(p.name)+'">':'<div class="product-thumb" style="display:grid;place-items:center;color:#94a3b8">📦</div>')+'<div style="flex:1;min-width:0"><div class="rowname">'+safe(p.name)+'</div><div class="itemmeta">'+safe(p.barcode||'Sem código')+(p.brand?' · '+safe(p.brand):'')+(p.category?' · '+safe(p.category):'')+'</div></div><div class="actions" style="flex-wrap:nowrap"><button class="secondary" style="padding:7px 10px" onclick="editProduct(\''+p.id+'\')">Editar</button><button class="danger" style="padding:7px 10px" onclick="deleteProduct(\''+p.id+'\')">Excluir</button></div></div>').join(''):'<p class="muted">Nenhum produto cadastrado ainda. Os produtos adicionados às listas aparecem aqui.</p>';
+}
+window.newProduct=()=>{
+ editingProductId=null;
+ ['editProductName','editProductBrand','editProductCategory','editProductBarcode','editProductImage'].forEach(id=>$(id).value='');
+ $('productEditorTitle').textContent='Cadastrar produto';
+ $('saveProductBtn').textContent='Cadastrar produto';
+ $('productEditorMsg').textContent='Preencha os dados do produto. O código de barras e a foto são opcionais.';
+ $('productEditor').classList.remove('hidden');
+ $('productEditor').scrollIntoView({behavior:'smooth',block:'center'});
+};
+$('newProductBtn').onclick=window.newProduct;
+window.editProduct=id=>{
+ const p=products.find(x=>x.id===id);if(!p)return;
+ editingProductId=id;
+ $('editProductName').value=p.name||'';$('editProductBrand').value=p.brand||'';
+ $('editProductCategory').value=p.category||'';$('editProductBarcode').value=p.barcode||'';
+ $('editProductImage').value=p.image_url||'';
+ $('productEditorTitle').textContent='Editar produto';
+ $('saveProductBtn').textContent='Salvar alterações';
+ $('productEditorMsg').textContent='';
+ $('productEditor').classList.remove('hidden');
+ $('productEditor').scrollIntoView({behavior:'smooth',block:'center'});
+};
+window.deleteProduct=async id=>{
+ const p=products.find(x=>x.id===id);if(!p)return;
+ if(!confirm('Excluir o produto "'+p.name+'"? Os itens já registrados nas listas e compras não serão apagados.'))return;
+ const r=await db.from('products').delete().eq('id',id).eq('user_id',user.id);
+ if(r.error){alert('Não foi possível excluir: '+r.error.message);return}
+ if(editingProductId===id)closeProductEditor();
+ await loadProducts();
+};
+function closeProductEditor(){editingProductId=null;$('productEditor').classList.add('hidden')}
+$('cancelProductEditBtn').onclick=closeProductEditor;
+function normalizeProductText(value){
+ return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+}
+$('saveProductBtn').onclick=async()=>{
+ const name=$('editProductName').value.trim(),barcode=$('editProductBarcode').value.trim().replace(/\D/g,'')||null;
+ const brand=$('editProductBrand').value.trim()||null;
+ if(!name){$('productEditorMsg').textContent='Informe o nome do produto.';return}
+ const data={user_id:user.id,name,barcode,brand,category:$('editProductCategory').value.trim()||null,image_url:$('editProductImage').value.trim()||null};
+ $('saveProductBtn').disabled=true;
+ $('productEditorMsg').textContent='Verificando se o produto já está cadastrado...';
+ try{
+  const check=await db.from('products').select('id,name,brand,barcode').eq('user_id',user.id);
+  if(check.error){$('productEditorMsg').textContent='Erro ao verificar produtos existentes: '+check.error.message;return}
+  const normalizedName=normalizeProductText(name),normalizedBrand=normalizeProductText(brand);
+  const duplicate=(check.data||[]).find(p=>{
+   if(editingProductId&&String(p.id)===String(editingProductId))return false;
+   const existingBarcode=String(p.barcode||'').replace(/\D/g,'');
+   const sameBarcode=!!barcode&&!!existingBarcode&&existingBarcode===barcode;
+   const existingBrand=normalizeProductText(p.brand);
+   const sameName=normalizeProductText(p.name)===normalizedName;
+   const sameBrand=existingBrand===normalizedBrand;
+   return sameBarcode||(sameName&&(sameBrand||!normalizedBrand||!existingBrand));
+  });
+  if(duplicate){
+   $('productEditorMsg').textContent='Este produto já está cadastrado'+(duplicate.brand?' ('+duplicate.brand+')':'')+'. Não foi criado outro registro. Use Editar na lista para alterar o cadastro existente.';
+   return;
+  }
+  let r;
+  if(editingProductId){
+   r=await db.from('products').update({name,barcode,brand,category:data.category,image_url:data.image_url}).eq('id',editingProductId).eq('user_id',user.id);
+  }else{
+   r=await db.from('products').insert(data);
+  }
+  if(r.error){$('productEditorMsg').textContent='Erro ao salvar: '+r.error.message;return}
+  const wasEditing=!!editingProductId;
+  editingProductId=null;
+  $('productSearch').value='';
+  await loadProducts();
+  $('productEditor').classList.add('hidden');
+  $('productEditorTitle').textContent='Cadastrar produto';
+  $('saveProductBtn').textContent='Cadastrar produto';
+  $('productEditorMsg').textContent=wasEditing?'Produto atualizado com sucesso!':'Produto cadastrado com sucesso!';
+ }catch(error){
+  $('productEditorMsg').textContent='Não foi possível verificar/salvar o produto: '+(error.message||error);
+ }finally{
+  $('saveProductBtn').disabled=false;
+ }
+};
+let searchedProductImages=[];
+async function searchProductImages(){
+ const name=$('editProductName').value.trim();
+ const brand=$('editProductBrand').value.trim();
+ const barcode=$('editProductBarcode').value.replace(/\D/g,'');
+ const status=$('imageSearchStatus'),results=$('imageSearchResults'),button=$('searchProductImagesBtn');
+ if(!name&&!barcode){status.textContent='Informe o nome ou o código de barras do produto.';return}
+ button.disabled=true;
+ status.textContent='Buscando produtos e fotos na Open Food Facts...';
+ results.innerHTML='';
+ try{
+  const {data,error}=await db.functions.invoke('product-image-search',{body:{name,brand,barcode}});
+  if(error)throw error;
+  if(data?.error)throw new Error(data.error);
+  searchedProductImages=(data?.results||[]).filter(x=>x.imageUrl&&/^https?:\/\//i.test(x.imageUrl));
+  if(!searchedProductImages.length){
+   status.textContent='Nenhum produto com foto foi encontrado na Open Food Facts. Tente outro nome ou código de barras.';
+   return;
+  }
+  status.textContent=searchedProductImages.length+' resultado(s) encontrado(s) na Open Food Facts. Escolha a foto correta.';
+  results.innerHTML=searchedProductImages.map((item,i)=>'<div class="image-result"><img loading="lazy" src="'+safe(item.thumbnail||item.imageUrl)+'" alt="'+safe(item.title)+'"><div class="itemmeta">'+safe(item.title)+'</div><button type="button" data-image-choice="'+i+'">Usar esta foto</button></div>').join('');
+  results.querySelectorAll('[data-image-choice]').forEach(btn=>btn.addEventListener('click',()=>{
+   const item=searchedProductImages[Number(btn.dataset.imageChoice)];
+   if(!item)return;
+   $('editProductImage').value=item.imageUrl;
+   status.textContent='Foto selecionada do Mercado Livre. Clique em Cadastrar produto para salvar.';
+   results.querySelectorAll('[data-image-choice]').forEach(b=>b.textContent='Usar esta foto');
+   btn.textContent='Foto selecionada';
+  }));
+ }catch(error){
+  let detail=error?.message||String(error);
+  try{
+   const response=error?.context;
+   if(response&&typeof response.clone==='function'){
+    const body=await response.clone().json();
+    if(body?.error)detail=body.error;
+    else if(body?.message)detail=body.message;
+   }
+  }catch(parseError){}
+  if(/401|unauthorized|jwt|token/i.test(detail))status.textContent='A sessão de acesso expirou ou não foi validada. Saia e entre novamente no aplicativo.';
+  else status.textContent='Falha na pesquisa da Open Food Facts: '+detail;
+ }finally{button.disabled=false}
+}
+$('searchProductImagesBtn').onclick=searchProductImages;
+$('productSearch').oninput=()=>loadProducts();
+async function loadHistory(){
+ const r=await db.from('purchases').select('*,purchase_items(*)').eq('user_id',user.id).order('purchased_at',{ascending:false}).limit(100);
+ if(r.error){$('historyList').textContent=r.error.message;return}purchases=r.data||[];
+ $('historyList').innerHTML=purchases.length?purchases.map(p=>'<div class="row"><div><div class="rowname">'+new Date(p.purchased_at+'T12:00:00').toLocaleDateString('pt-BR')+' · '+safe(p.store_name||'Supermercado')+'</div><div class="itemmeta">'+(p.purchase_items||[]).length+' itens</div></div><strong class="price">'+money(p.total)+'</strong></div>').join(''):'<p class="muted">Suas compras finalizadas aparecerão aqui.</p>';
+ const map={};purchases.forEach(p=>(p.purchase_items||[]).forEach(i=>{const k=i.product_id||i.name;if(!map[k])map[k]={name:i.name,prices:[]};map[k].prices.push(Number(i.unit_price))}));
+ const entries=Object.values(map).sort((a,b)=>a.name.localeCompare(b.name));
+ $('priceCompare').innerHTML=entries.length?entries.map(x=>'<div class="row"><div><div class="rowname">'+safe(x.name)+'</div><div class="itemmeta">'+x.prices.length+' registro(s) · menor '+money(Math.min(...x.prices))+'</div></div><strong class="price">'+money(Math.max(...x.prices))+'</strong></div>').join(''):'<p class="muted">Finalize uma compra para começar a comparar preços. O valor à esquerda é o menor e à direita o maior.</p>';
+}
+let stream=null;
+let labelStream=null,labelDetector=null,labelScanLoop=false,lastDetectedLabelCode='';
+function validEan13(code){
+ if(!/^\d{13}$/.test(code))return false;
+ const digits=code.split('').map(Number);
+ const sum=digits.slice(0,12).reduce((total,n,i)=>total+n*(i%2?3:1),0);
+ return (10-(sum%10))%10===digits[12];
+}
+function extractLabelCode(text){
+ const compact=String(text||'').replace(/\D/g,'');
+ for(let i=0;i<=compact.length-13;i++){
+  const candidate=compact.slice(i,i+13);
+  if(validEan13(candidate))return candidate;
+ }
+ const candidates=compact.match(/\d{13}/g)||[];
+ return candidates[0]||'';
+}
+function extractLabelDescription(text){
+ const lines=String(text||'').split(/\r?\n/).map(x=>x.replace(/[|_~]/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean);
+ const ignored=/^(R\$|PRECO|PREÇO|A PARTIR|A UNIDADE|POR UN|VALIDO|VÁLIDO|OFERTA|TOTAL|QUANTIDADE|QTD|\d+[,.]?\d*\s*(UN|KG|G|ML|L)?)\b/i;
+ const candidate=lines.find(line=>/[A-Za-zÀ-ÿ]{3}/.test(line)&&!ignored.test(line)&&!/^\d[\d\s.,/-]*$/.test(line)&&line.length>=8);
+ return candidate?candidate.replace(/\s{2,}/g,' ').slice(0,100):'';
+}
+async function stopLabelCamera(){
+ labelScanLoop=false;labelDetector=null;
+ if(labelStream){labelStream.getTracks().forEach(t=>t.stop());labelStream=null}
+ $('labelVideo').srcObject=null;$('labelScanner').classList.add('hidden');
+}
+$('readShelfLabelBtn').onclick=async()=>{
+ const panel=$('labelScanner');panel.classList.remove('hidden');
+ $('labelScanStatus').textContent='Abrindo a câmera...';
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('Câmera indisponível neste navegador.');
+  labelStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+  $('labelVideo').srcObject=labelStream;await $('labelVideo').play();
+  if('BarcodeDetector'in window){
+   try{labelDetector=new BarcodeDetector({formats:['qr_code','ean_13','ean_8','upc_a','upc_e','code_128']})}catch(e){labelDetector=null}
+  }
+  labelScanLoop=true;
+  $('labelScanStatus').textContent=labelDetector?'Câmera ativa. Aponte para a etiqueta; o código será identificado automaticamente. Depois toque em Capturar e preencher para ler a descrição.':'Câmera ativa. Toque em Capturar e preencher para reconhecer o código e a descrição pela imagem.';
+  const scan=async()=>{
+   if(!labelScanLoop||!labelStream)return;
+   try{
+    if(labelDetector&&$('labelVideo').readyState>=2){
+     const hits=await labelDetector.detect($('labelVideo'));
+     for(const hit of hits){
+      const value=String(hit.rawValue||'');
+      const code=extractLabelCode(value)||(validEan13(value)?value:'');
+      if(code){lastDetectedLabelCode=code;$('editProductBarcode').value=code;$('labelScanStatus').textContent='Código identificado: '+code+'. Agora capture a etiqueta para ler a descrição.';break}
+     }
+    }
+   }catch(e){}
+   if(labelScanLoop)setTimeout(scan,350);
+  };scan();
+ }catch(error){
+  $('labelScanStatus').textContent='Não foi possível abrir a câmera: '+(error.message||error)+' Verifique a permissão e abra o site em HTTPS.';
+ }
+};
+$('captureLabelBtn').onclick=async()=>{
+ const video=$('labelVideo');
+ if(!labelStream||video.readyState<2){$('labelScanStatus').textContent='Aguarde a câmera iniciar.';return}
+ const button=$('captureLabelBtn');button.disabled=true;
+ $('labelScanStatus').textContent='Analisando a etiqueta e reconhecendo os textos...';
+ try{
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+  canvas.width=video.videoWidth;canvas.height=video.videoHeight;ctx.drawImage(video,0,0,canvas.width,canvas.height);
+  let detectedCode=lastDetectedLabelCode;
+  if(labelDetector){
+   try{
+    const hits=await labelDetector.detect(canvas);
+    for(const hit of hits){const value=String(hit.rawValue||'');const code=extractLabelCode(value)||(validEan13(value)?value:'');if(code){detectedCode=code;break}}
+   }catch(e){}
+  }
+  $('labelScanStatus').textContent='Lendo a descrição impressa na etiqueta...';
+  if(!window.Tesseract)throw new Error('O leitor de texto não carregou. Verifique a conexão e tente novamente.');
+  const result=await Tesseract.recognize(canvas,'por');
+  const recognized=result?.data?.text||'';
+  const ocrCode=extractLabelCode(recognized);
+  const code=detectedCode||ocrCode;
+  const description=extractLabelDescription(recognized);
+  if(code)$('editProductBarcode').value=code;
+  if(description)$('editProductName').value=description;
+  if(code||description){
+   $('labelScanStatus').textContent='Leitura concluída! '+(code?'Código: '+code+'. ':'')+(description?'Descrição: '+description+'. ':'')+'Confira os campos antes de salvar.';
+   if(code)$('editProductBarcode').dispatchEvent(new Event('change'));
+  }else{
+   $('labelScanStatus').textContent='Não consegui identificar os dados com segurança. Aproxime a câmera, deixe a etiqueta bem iluminada e tente novamente.';
+  }
+ }catch(error){$('labelScanStatus').textContent='Falha na leitura: '+(error.message||error)}
+ finally{button.disabled=false}
+};
+$('closeLabelScannerBtn').onclick=stopLabelCamera;
+$('scanBtn').onclick=async()=>{
+ const box=$('scannerBox');box.classList.toggle('hidden');if(box.classList.contains('hidden')){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;return}
+ if(!('BarcodeDetector'in window)){box.textContent='Este navegador não oferece leitura automática. Digite o código de barras no campo.';return}
+ try{
+  const detector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});
+  const video=document.createElement('video');video.setAttribute('playsinline','');video.style.width='100%';box.innerHTML='';box.appendChild(video);
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});video.srcObject=stream;await video.play();
+  const scan=async()=>{if(!stream)return;try{const codes=await detector.detect(video);if(codes.length){$('itemBarcode').value=codes[0].rawValue;box.classList.add('hidden');stream.getTracks().forEach(t=>t.stop());stream=null;await lookupBarcode();$('itemName').focus();return}}catch(e){}requestAnimationFrame(scan)};scan();
+ }catch(e){box.textContent='Não foi possível acessar a câmera. Verifique a permissão do navegador e use HTTPS.'}
+};
+db.auth.onAuthStateChange((_event,session)=>{if(session&&!user)boot();if(!session&&user){user=null;location.reload()}});
+(async()=>{const {data:{session}}=await db.auth.getSession();if(session)await boot()})();
+</script>
+</body></html>
