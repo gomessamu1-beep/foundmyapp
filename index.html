@@ -242,6 +242,7 @@
       const [contabBalanceteZebrado, setContabBalanceteZebrado] = useState(false);
       const [contabBalanceteDestacarInvertidas, setContabBalanceteDestacarInvertidas] = useState(false);
       const [contabBalanceteDestacarSinteticas, setContabBalanceteDestacarSinteticas] = useState(false);
+      const [contabBalanceteOpcoesAbertas, setContabBalanceteOpcoesAbertas] = useState(false);
       const [contabAssinaturas, setContabAssinaturas] = useState({responsavelNome:"",responsavelCpf:"",responsavelCargo:"",contadorNome:"",contadorCpf:"",contadorCrc:""});
       const [contabPdfModalAberto, setContabPdfModalAberto] = useState(false);
       const [contabRazaoContaId, setContabRazaoContaId] = useState("");
@@ -6667,10 +6668,17 @@
                 ]))
               ) : h("div",{style:{overflowX:"auto"}},[
                 h("h3",null,contabRelatorioTipo==="dre"?"Demonstração do Resultado (DRE)":contabRelatorioTipo==="balanco"?"Balanço Patrimonial":"Balancete de Verificação"),
-                contabRelatorioTipo==="balancete" && h("div",{style:{display:"flex",gap:18,alignItems:"center",flexWrap:"wrap",margin:"8px 0 12px"}},
-                  h("label",{style:{display:"inline-flex",alignItems:"center",gap:7,cursor:"pointer",fontSize:13}},h("input",{type:"checkbox",checked:contabBalanceteZebrado,onChange:e=>setContabBalanceteZebrado(e.target.checked)})," Linhas zebradas"),
-                  h("label",{style:{display:"inline-flex",alignItems:"center",gap:7,cursor:"pointer",fontSize:13}},h("input",{type:"checkbox",checked:contabBalanceteDestacarInvertidas,onChange:e=>setContabBalanceteDestacarInvertidas(e.target.checked)})," Destacar contas com saldo invertido"),
-                  h("label",{style:{display:"inline-flex",alignItems:"center",gap:7,cursor:"pointer",fontSize:13}},h("input",{type:"checkbox",checked:contabBalanceteDestacarSinteticas,onChange:e=>setContabBalanceteDestacarSinteticas(e.target.checked)})," Destacar contas sintéticas")
+                contabRelatorioTipo==="balancete" && h("div",{style:{display:"flex",justifyContent:"flex-end",alignItems:"center",margin:"8px 0 12px",position:"relative",zIndex:5}},
+                  h("div",{style:{position:"relative"}},
+                    h("button",{type:"button",className:"action-btn",onClick:()=>setContabBalanceteOpcoesAbertas(v=>!v),style:{display:"inline-flex",alignItems:"center",gap:8,minWidth:112,justifyContent:"center",fontWeight:700}},h(Settings,{size:15})," Opções",h(ChevronDown,{size:14})),
+                    contabBalanceteOpcoesAbertas && h("div",{style:{position:"absolute",right:0,top:"calc(100% + 8px)",width:300,maxWidth:"min(300px, calc(100vw - 40px))",padding:14,background:"var(--card)",border:"1px solid var(--line)",borderRadius:13,boxShadow:"0 14px 38px rgba(25,30,25,.18)",display:"flex",flexDirection:"column",gap:13,zIndex:1000}},
+                      h("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,paddingBottom:8,borderBottom:"1px solid var(--line)"}},h("strong",{style:{fontSize:13}},"Opções de visualização"),h("button",{type:"button",onClick:()=>setContabBalanceteOpcoesAbertas(false),title:"Fechar opções",style:{border:0,background:"transparent",fontSize:18,cursor:"pointer",color:"var(--ink-soft)",padding:"0 4px"}},"×")),
+                      h("label",{style:{display:"flex",alignItems:"center",gap:9,cursor:"pointer",fontSize:13}},h("input",{type:"checkbox",checked:contabBalanceteZebrado,onChange:e=>setContabBalanceteZebrado(e.target.checked)})," Linhas zebradas"),
+                      h("label",{style:{display:"flex",alignItems:"center",gap:9,cursor:"pointer",fontSize:13}},h("input",{type:"checkbox",checked:contabBalanceteDestacarInvertidas,onChange:e=>setContabBalanceteDestacarInvertidas(e.target.checked)})," Destacar contas com saldo invertido"),
+                      h("label",{style:{display:"flex",alignItems:"center",gap:9,cursor:"pointer",fontSize:13}},h("input",{type:"checkbox",checked:contabBalanceteDestacarSinteticas,onChange:e=>setContabBalanceteDestacarSinteticas(e.target.checked)})," Destacar contas sintéticas"),
+                      h("div",{style:{fontSize:11,color:"var(--ink-soft)",paddingTop:5,borderTop:"1px solid var(--line)"}},"Novas opções de exibição poderão ser adicionadas aqui.")
+                    )
+                  )
                 ),
                 h("table",{id:contabRelatorioTipo==="balancete"?"contab-balancete-tabela":undefined,style:{width:"100%",minWidth:900,tableLayout:"fixed",borderCollapse:"collapse"}},[
                   h("colgroup",null,[17,35,12,12,12,12].map((largura,i)=>h("col",{key:i,style:{width:largura+"%"}}))),
