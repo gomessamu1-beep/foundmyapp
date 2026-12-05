@@ -6751,7 +6751,7 @@
                       const naturezaConta=String(conta.natureza||"").trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\\s+/g,"_");
                       const grupoNatureza=["ATIVO","PASSIVO","RECEITA","DESPESA"].find(g=>naturezaConta===g||naturezaConta.startsWith(g+"_"));
                       const ladoNormal=grupoNatureza?(contabNaturezasSaldo[grupoNatureza]||(["ATIVO","DESPESA"].includes(grupoNatureza)?"DEVEDORA":"CREDORA")):"";
-                      const saldoInvertido=!!grupoNatureza&&(ladoNormal==="DEVEDORA"?saldoFinal<0:saldoFinal>0);
+                      const saldoInvertido=conta.tipo==="ANALITICA"&&!!grupoNatureza&&(ladoNormal==="DEVEDORA"?saldoFinal<0:saldoFinal>0);
                       const destacarLinha=contabBalanceteDestacarInvertidas&&saldoInvertido;
                       const zebrarLinha=contabBalanceteZebrado&&indiceLinhaBalancete%2===1;
                       const fundoLinha=destacarLinha?"rgba(220,38,38,.13)":zebrarLinha?"#f1f5f9":conta.tipo==="SINTETICA"?"var(--surface-2)":"transparent";
