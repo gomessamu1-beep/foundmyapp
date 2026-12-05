@@ -182,7 +182,13 @@
       const [assistantMessages, setAssistantMessages] = useState([]);
       const [assistantBusy, setAssistantBusy] = useState(false);
       const [assistantPendingAction, setAssistantPendingAction] = useState(null);
-      const [screen, setScreen] = useState("home");
+      const [screen, setScreen] = useState(() => {
+        try {
+          const saved = sessionStorage.getItem("fatura-screen-v1");
+          const validScreens = ["home","dashboard","supermercado","relatorios","cadastros","contabilidade","cadastros-contabilidade","fatura","lancamentos","contas-pagar","contas-receber","conciliacao"];
+          return validScreens.includes(saved) ? saved : "home";
+        } catch (_) { return "home"; }
+      });
       const [faturaViewTab, setFaturaViewTab] = useState(() => { const saved = sessionStorage.getItem("fatura-viewtab-v1"); return saved === "pluggy" ? "lancamentos" : (saved || "lancamentos"); });
       const [contabTab, setContabTab] = useState(() => sessionStorage.getItem("fatura-contabtab-v1") || "plano");
       const [contabPlano, setContabPlano] = useState([]);
@@ -5291,7 +5297,7 @@
           h('section', { className: 'module-grid' }, modulo(h(CreditCard, { size: 23 }), 'Financeiro', 'Contas a pagar e receber, cartões, bancos e conciliação.', 'dashboard', '#244328'), modulo(h(ShoppingCart, { size: 23 }), 'Meu Supermercado', 'Produtos, códigos de barras, listas, compras e preços.', 'supermercado', '#9A6335'), modulo(h(BarChart3, { size: 23 }), 'Relatórios', 'Indicadores e análises gerenciais.', 'relatorios', '#536C88'), modulo(h(Settings, { size: 23 }), 'Cadastros e configurações', 'Cadastros financeiros, parâmetros e configurações do sistema.', 'cadastros', '#76634A')),
           h('footer', { className: 'home-footer' }, h('span', null, 'FoundMyApp · Plataforma integrada'), h('span', null, session?.user?.email || 'Ambiente autenticado'))));
       }
-      if (screen === "supermercado") return h('div', { className: 'supermercado-integrado', style:{width:'100%',minHeight:'calc(100vh - 80px)',background:'var(--paper)',border:'1px solid var(--line)',borderRadius:16,overflow:'hidden',boxShadow:'0 8px 26px rgba(38,33,23,.06)'} }, h('iframe', { title:'Meu Supermercado', src:'./supermercado.html?tab=lista', style:{display:'block',width:'100%',height:'calc(100vh - 100px)',minHeight:720,border:0,background:'#ECE8DD'}, allow:'camera; autoplay' }));
+      if (screen === "supermercado") return h('div', { className: 'supermercado-integrado', style:{width:'100%',minHeight:'calc(100vh - 80px)',background:'var(--paper)',border:'1px solid var(--line)',borderRadius:16,overflow:'hidden',boxShadow:'0 8px 26px rgba(38,33,23,.06)'} }, h('iframe', { title:'Meu Supermercado', src:'./supermercado.html', style:{display:'block',width:'100%',height:'calc(100vh - 100px)',minHeight:720,border:0,background:'#ECE8DD'}, allow:'camera; autoplay' }));
       // O sistema não fica mais bloqueado enquanto sincroniza os dados da nuvem.
       // A tela abre imediatamente e os dados são preenchidos assim que o Supabase responder.
       return h('div', { className: 'fatura-app-layout' },
