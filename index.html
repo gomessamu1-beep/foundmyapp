@@ -6702,7 +6702,7 @@
                   ), document.body)
                 ),
                 h("table",{id:contabRelatorioTipo==="balancete"?"contab-balancete-tabela":undefined,style:{width:"100%",minWidth:900,tableLayout:"fixed",borderCollapse:"collapse"}},[
-                  h("colgroup",null,[17,35,12,12,12,12].map((largura,i)=>h("col",{key:i,style:{width:largura+"%"}}))),
+                  h("colgroup",null,(contabBalanceteExibirSaldo&&contabRelatorioTipo==="balancete"?[15,31,10,10,10,10,14]:[17,35,12,12,12,12]).map((largura,i)=>h("col",{key:i,style:{width:largura+"%"}}))),
                   h("thead",null,h("tr",null,(contabRelatorioTipo==="balancete"||contabRelatorioTipo==="balanco"?["Código","Conta","Saldo Inicial","Débito","Crédito",...(contabRelatorioTipo==="balancete"&&contabBalanceteExibirSaldo?["Saldo"]:[]),"Saldo Final"]:["Código","Conta","Débitos","Créditos","Saldo Devedor","Saldo Credor"]).map((v,i)=>h("th",{key:i,className:i>1?"right":"",style:{boxSizing:"border-box",whiteSpace:"nowrap",textAlign:i>1?"right":"left"}},v)))),
                   h("tbody",null,(contabRelatorioTipo==="balancete"||contabRelatorioTipo==="balanco") ? (()=>{
                     const isBalanco=contabRelatorioTipo==="balanco";
