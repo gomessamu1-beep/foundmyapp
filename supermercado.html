@@ -395,7 +395,7 @@ $('saveProductBtn').onclick=async()=>{
   editingProductId=null;
   $('productSearch').value='';
   await loadProducts();
-  $('productEditor').classList.add('hidden');
+  $('productEditorOverlay').classList.add('hidden');
   $('productEditorTitle').textContent='Cadastrar produto';
   $('saveProductBtn').textContent='Cadastrar produto';
   $('productEditorMsg').textContent=wasEditing?'Produto atualizado com sucesso!':'Produto cadastrado com sucesso!';
