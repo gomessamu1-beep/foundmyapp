@@ -182,13 +182,7 @@
       const [assistantMessages, setAssistantMessages] = useState([]);
       const [assistantBusy, setAssistantBusy] = useState(false);
       const [assistantPendingAction, setAssistantPendingAction] = useState(null);
-      const [screen, setScreen] = useState(() => {
-        try {
-          const salvo = localStorage.getItem("foundmyapp-ultima-tela-v1") || sessionStorage.getItem("fatura-screen-v1");
-          const telasValidas = ["home","dashboard","supermercado","cadastros","cadastros-contabilidade","lancamentos","faturas","relatorios","conciliacao","contabilidade"];
-          return telasValidas.includes(salvo) ? salvo : "home";
-        } catch (_) { return "home"; }
-      });
+      const [screen, setScreen] = useState("home");
       const [faturaViewTab, setFaturaViewTab] = useState(() => { const saved = sessionStorage.getItem("fatura-viewtab-v1"); return saved === "pluggy" ? "lancamentos" : (saved || "lancamentos"); });
       const [contabTab, setContabTab] = useState(() => sessionStorage.getItem("fatura-contabtab-v1") || "plano");
       const [contabPlano, setContabPlano] = useState([]);
