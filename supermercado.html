@@ -359,7 +359,7 @@ window.editProduct=id=>{
  editingProductId=id;
  $('editProductName').value=p.name||'';$('editProductBrand').value=p.brand||'';
  $('editProductCategory').value=p.category||'';$('editProductBarcode').value=p.barcode||'';
- $('editProductImage').value=p.image_url||'';
+ $('editProductImage').value=p.image_source_url||p.image_url||'';
  $('productEditorTitle').textContent='Editar produto';
  $('saveProductBtn').textContent='Salvar alterações';
  $('productEditorMsg').textContent='';
@@ -383,7 +383,8 @@ $('saveProductBtn').onclick=async()=>{
  const name=$('editProductName').value.trim(),barcode=$('editProductBarcode').value.trim().replace(/\D/g,'')||null;
  const brand=$('editProductBrand').value.trim()||null;
  if(!name){$('productEditorMsg').textContent='Informe o nome do produto.';return}
- const data={user_id:user.id,name,barcode,brand,category:$('editProductCategory').value.trim()||null,image_url:$('editProductImage').value.trim()||null};
+ const sourceImageUrl=$('editProductImage').value.trim()||null;
+ const data={user_id:user.id,name,barcode,brand,category:$('editProductCategory').value.trim()||null,image_url:null,image_source_url:sourceImageUrl};
  $('saveProductBtn').disabled=true;
  $('productEditorMsg').textContent='Verificando se o produto já está cadastrado...';
  try{
@@ -403,9 +404,25 @@ $('saveProductBtn').onclick=async()=>{
    $('productEditorMsg').textContent='Este produto já está cadastrado'+(duplicate.brand?' ('+duplicate.brand+')':'')+'. Não foi criado outro registro. Use Editar na lista para alterar o cadastro existente.';
    return;
   }
+  let storedImageUrl=null;
+  if(sourceImageUrl){
+   const existingProduct=editingProductId?products.find(p=>String(p.id)===String(editingProductId)):null;
+   const alreadyStored=existingProduct&&existingProduct.image_source_url===sourceImageUrl&&String(existingProduct.image_url||'').includes('/storage/v1/object/public/product-images/');
+   if(alreadyStored){
+    storedImageUrl=existingProduct.image_url;
+   }else{
+    $('productEditorMsg').textContent='Copiando a imagem para o armazenamento do FoundMyApp...';
+    const imageResult=await db.functions.invoke('product-image-store',{body:{imageUrl:sourceImageUrl}});
+    if(imageResult.error)throw new Error(imageResult.error.message||'Falha ao copiar a imagem.');
+    if(imageResult.data?.error)throw new Error(imageResult.data.error);
+    if(!imageResult.data?.imageUrl)throw new Error('O armazenamento não retornou o endereço da imagem.');
+    storedImageUrl=imageResult.data.imageUrl;
+   }
+  }
+  data.image_url=storedImageUrl;
   let r;
   if(editingProductId){
-   r=await db.from('products').update({name,barcode,brand,category:data.category,image_url:data.image_url}).eq('id',editingProductId).eq('user_id',user.id);
+   r=await db.from('products').update({name,barcode,brand,category:data.category,image_url:data.image_url,image_source_url:data.image_source_url}).eq('id',editingProductId).eq('user_id',user.id);
   }else{
    r=await db.from('products').insert(data);
   }
