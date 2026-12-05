@@ -534,6 +534,16 @@
       }, [session]);
 
       useEffect(() => {
+        const voltarAosModulos = (event) => {
+          if (event.origin !== window.location.origin || event.data?.type !== "FOUND_MY_APP_BACK_TO_MODULES") return;
+          setScreen("home");
+          try { sessionStorage.setItem("fatura-screen-v1", "home"); localStorage.setItem("foundmyapp-ultima-tela-v1", "home"); } catch (_) {}
+        };
+        window.addEventListener("message", voltarAosModulos);
+        return () => window.removeEventListener("message", voltarAosModulos);
+      }, []);
+
+      useEffect(() => {
         try {
           localStorage.setItem("foundmyapp-ultima-tela-v1", screen);
           sessionStorage.setItem("fatura-screen-v1", screen);
