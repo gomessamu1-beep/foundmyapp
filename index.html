@@ -243,6 +243,11 @@
       const [contabBalanceteDestacarInvertidas, setContabBalanceteDestacarInvertidas] = useState(false);
       const [contabBalanceteDestacarSinteticas, setContabBalanceteDestacarSinteticas] = useState(false);
       const [contabBalanceteOpcoesAbertas, setContabBalanceteOpcoesAbertas] = useState(false);
+      const [contabBalancetePersonalizarAberto, setContabBalancetePersonalizarAberto] = useState(false);
+      const [contabBalanceteCores, setContabBalanceteCores] = useState(() => {
+        const padrao = {1:{fundo:"#E9EEE9",fonte:"#243328"},2:{fundo:"#F3F5F3",fonte:"#243328"},3:{fundo:"#FFFFFF",fonte:"#242424"},4:{fundo:"#FFFFFF",fonte:"#242424"},5:{fundo:"#FFFFFF",fonte:"#242424"},6:{fundo:"#FFFFFF",fonte:"#242424"}};
+        try { const salvo=JSON.parse(localStorage.getItem("foundmyapp_balancete_cores")||"null"); return salvo&&typeof salvo==="object"?{...padrao,...salvo}:padrao; } catch(e) { return padrao; }
+      });
       const [contabAssinaturas, setContabAssinaturas] = useState({responsavelNome:"",responsavelCpf:"",responsavelCargo:"",contadorNome:"",contadorCpf:"",contadorCrc:""});
       const [contabPdfModalAberto, setContabPdfModalAberto] = useState(false);
       const [contabRazaoContaId, setContabRazaoContaId] = useState("");
