@@ -50,7 +50,7 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 <div class="stat"><small>Itens na lista</small><strong id="itemCount">0</strong></div>
 </div>
 <nav class="tabs">
-<button class="active" data-tab="lista">🛒 Minha lista</button><button data-tab="produtos">📦 Produtos</button><button data-tab="historico">📊 Histórico e preços</button><button data-tab="cadastros">⚙️ Cadastros</button><button data-tab="conta">Conta</button>
+<button class="active" data-tab="lista">🛒 Minha lista</button><button data-tab="historico">📊 Histórico e preços</button><button data-tab="cadastros">⚙️ Cadastros</button><button data-tab="conta">Conta</button>
 </nav>
 <section id="tab-lista">
 <div class="panel">
@@ -137,7 +137,7 @@ async function runAuth(mode){
 $('loginBtn').onclick=()=>runAuth('login');$('signupBtn').onclick=()=>runAuth('signup');
 $('logoutBtn').onclick=async()=>{await db.auth.signOut();location.reload()};
 function activateTab(tab,save=true){
- const allowed=['lista','produtos','historico','cadastros','conta'];
+ const allowed=['lista','historico','cadastros','conta'];
  if(!allowed.includes(tab))tab='lista';
  document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));
  allowed.forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==tab));
