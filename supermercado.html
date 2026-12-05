@@ -60,7 +60,7 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 <div class="stat"><small>Itens na lista</small><strong id="itemCount">0</strong></div>
 </div>
 <nav class="tabs">
-<button class="active" data-tab="lista">🛒 Minha lista</button><button data-tab="historico">📊 Histórico e preços</button><button data-tab="cadastros">⚙️ Cadastros</button>
+<button class="active" data-tab="lista">🛒 Minha lista</button><button data-tab="historico">📊 Histórico e preços</button><button data-tab="produtos">📦 Produtos</button><button data-tab="categorias">🏷️ Categorias</button><button data-tab="marcas">🏭 Marcas</button>
 </nav>
 <section id="tab-lista">
 <div class="panel">
@@ -106,23 +106,20 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 <div class="panel"><h2>Histórico de compras</h2><div id="historyList"><p class="muted">Carregando histórico...</p></div></div>
 <div class="panel"><h2>Comparação de preços</h2><p class="muted">Veja o menor e o maior preço registrado para cada produto nas suas compras finalizadas.</p><div id="priceCompare"></div></div>
 </section>
-<section id="tab-cadastros" class="hidden">
- <div class="panel"><h2>Cadastros auxiliares</h2><p class="muted">Cadastre marcas e categorias em janelas próprias, sem sair da tela.</p>
-  <div class="actions"><button id="openCategoryModalBtn" type="button">+ Nova categoria</button><button id="openBrandModalBtn" type="button" class="secondary">+ Nova marca</button></div>
- </div>
- <div id="masterEditorOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="masterEditorTitle">
-  <div class="modal-card">
-   <div class="modal-heading"><h3 id="masterEditorTitle">Novo cadastro</h3><button type="button" class="modal-close" id="closeMasterEditorBtn" aria-label="Fechar">×</button></div>
-   <div class="field"><label id="masterEditorLabel" for="masterEditorInput">Nome</label><input id="masterEditorInput" placeholder="Digite o nome"></div>
-   <div class="actions" style="margin-top:14px"><button id="saveMasterEditorBtn" type="button">Salvar cadastro</button><button id="cancelMasterEditorBtn" type="button" class="secondary">Cancelar</button></div>
-   <div id="masterEditorMsg" class="muted" style="margin-top:8px"></div>
-  </div>
- </div>
- <div class="grid">
-  <div class="panel"><h3>Categorias cadastradas</h3><div id="supermarketCategoriesList" class="muted">Carregando...</div></div>
-  <div class="panel"><h3>Marcas cadastradas</h3><div id="supermarketBrandsList" class="muted">Carregando...</div></div>
- </div>
+<section id="tab-categorias" class="hidden">
+ <div class="panel"><div class="row"><div><h2>Categorias</h2><p class="muted">Organize os produtos por tipo.</p></div><button id="openCategoryModalBtn" type="button">+ Nova categoria</button></div><div id="supermarketCategoriesList" class="muted">Carregando...</div></div>
 </section>
+<section id="tab-marcas" class="hidden">
+ <div class="panel"><div class="row"><div><h2>Marcas</h2><p class="muted">Gerencie as marcas dos produtos.</p></div><button id="openBrandModalBtn" type="button">+ Nova marca</button></div><div id="supermarketBrandsList" class="muted">Carregando...</div></div>
+</section>
+<div id="masterEditorOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="masterEditorTitle">
+ <div class="modal-card">
+  <div class="modal-heading"><h3 id="masterEditorTitle">Novo cadastro</h3><button type="button" class="modal-close" id="closeMasterEditorBtn" aria-label="Fechar">×</button></div>
+  <div class="field"><label id="masterEditorLabel" for="masterEditorInput">Nome</label><input id="masterEditorInput" placeholder="Digite o nome"></div>
+  <div class="actions" style="margin-top:14px"><button id="saveMasterEditorBtn" type="button">Salvar cadastro</button><button id="cancelMasterEditorBtn" type="button" class="secondary">Cancelar</button></div>
+  <div id="masterEditorMsg" class="muted" style="margin-top:8px"></div>
+ </div>
+</div>
 
 </section>
 <footer>Meu Supermercado · Dados sincronizados com segurança na nuvem<br>Pesquisa de produtos: Open Food Facts</footer>
@@ -144,14 +141,14 @@ const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'B
 const msg=(id,text,error=false)=>{const el=$(id);el.textContent=text;el.className=error?'muted error':'muted success';};
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function activateTab(tab,save=true){
- const allowed=['lista','historico','cadastros'];
+ const allowed=['lista','historico','produtos','categorias','marcas'];
  if(!allowed.includes(tab))tab='lista';
  document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));
  allowed.forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==tab));
  if(save&&user?.id){try{localStorage.setItem('meuSupermercado:lastTab:'+user.id,tab)}catch(e){}}
  if(tab==='historico')loadHistory();
- if(tab==='cadastros'){$('tab-produtos').classList.remove('hidden');loadProducts();loadSupermarketMasters();}
- else $('tab-produtos').classList.add('hidden');
+ if(tab==='produtos')loadProducts();
+ if(tab==='categorias'||tab==='marcas')loadSupermarketMasters();
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>activateTab(b.dataset.tab));
 let foundProduct=null;
@@ -213,7 +210,7 @@ async function boot(){
  $('startupStatus').classList.add('hidden');$('appPanel').classList.remove('hidden');
  await loadCurrentList();
  const requestedTab=new URLSearchParams(location.search).get('tab');
- let lastTab=['lista','historico','cadastros'].includes(requestedTab)?requestedTab:'lista';
+ let lastTab=['lista','historico','produtos','categorias','marcas'].includes(requestedTab)?requestedTab:'lista';
  if(!requestedTab){
   try{lastTab=localStorage.getItem('meuSupermercado:lastTab:'+user.id)||'lista'}catch(e){}
  }
