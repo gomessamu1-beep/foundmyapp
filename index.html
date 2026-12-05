@@ -1777,6 +1777,30 @@
         return total;
       }, [purchases, month]);
 
+      const totalFaturasRestantes = useMemo(() => {
+        let total = 0;
+        purchases.forEach(p => {
+          if (p.recorrente || !p.inicio) return;
+          const qtd = Math.max(1, Number(p.parcelas || 1));
+          const inicial = Math.max(1, Number(p.parcelaInicial || 1));
+          const qtdRestante = qtd - inicial + 1;
+          if (qtdRestante <= 0) return;
+          const valores = splitInstallments(Number(p.total || 0), qtd);
+          const idxInicial = Math.max(0, monthDiff(p.inicio, month));
+          for (let i = idxInicial; i < qtdRestante; i++) {
+            const competencia = addMonths(p.inicio, i);
+            if (p.canceladoEm && competencia >= p.canceladoEm) break;
+            if ((p.mesesExcluidos || []).includes(competencia)) continue;
+            if (faturasBaixadas?.[competencia]?.status === "Baixado") continue;
+            const numero = inicial + i;
+            if (numero > qtd) break;
+            const ajuste = p.ajustesParcelas?.[String(numero)];
+            total += Number(ajuste?.valorParcela != null ? ajuste.valorParcela : (valores[numero - 1] || 0));
+          }
+        });
+        return Number(total.toFixed(2));
+      }, [purchases, month, faturasBaixadas]);
+
       const totalTerminandoPagar = useMemo(() => terminandoPagar.reduce((s, p) => s + p.valorParcela, 0), [terminandoPagar]);
       const totalTerminandoReceber = useMemo(() => terminandoReceber.reduce((s, p) => s + p.valorParcela, 0), [terminandoReceber]);
 
@@ -5272,7 +5296,7 @@
           h('section', { className: 'module-grid' }, modulo(h(CreditCard, { size: 23 }), 'Financeiro', 'Contas a pagar e receber, cartões, bancos e conciliação.', 'dashboard', '#244328'), modulo(h(ShoppingCart, { size: 23 }), 'Meu Supermercado', 'Produtos, códigos de barras, listas, compras e preços.', 'supermercado', '#9A6335'), modulo(h(BarChart3, { size: 23 }), 'Relatórios', 'Indicadores e análises gerenciais.', 'relatorios', '#536C88'), modulo(h(Settings, { size: 23 }), 'Cadastros e configurações', 'Cadastros financeiros, parâmetros e configurações do sistema.', 'cadastros', '#76634A')),
           h('footer', { className: 'home-footer' }, h('span', null, 'FoundMyApp · Plataforma integrada'), h('span', null, session?.user?.email || 'Ambiente autenticado'))));
       }
-      if (screen === "supermercado") return h('div', { className: 'foundmyapp-home supermercado-page' }, h('main', { className: 'home-shell', style: { maxWidth: 720 } }, h('header', { className: 'home-brand' }, h('span', { className: 'home-brand-mark' }, h(ShoppingCart, { size: 24 })), h('div', null, h('div', { className: 'home-brand-name' }, 'Meu Supermercado'), h('div', { className: 'home-brand-subtitle' }, 'Módulo de gestão de compras e produtos'))), h('div', { style: { padding: '34px 12px 22px', textAlign: 'center' } }, h('div', { style: { fontSize: 17, fontWeight: 750, marginBottom: 8 } }, 'Módulo em integração'), h('p', { style: { color: '#6B6355', lineHeight: 1.6, margin: '0 auto', maxWidth: 510 } }, 'Este ambiente será conectado ao FoundMyApp preservando os cadastros e as funções do Meu Supermercado. A integração ainda não foi concluída.'), h('button', { type: 'button', onClick: () => setScreen('home'), style: { marginTop: 24, border: 0, borderRadius: 9, padding: '11px 18px', background: '#244328', color: '#fff', fontWeight: 700, cursor: 'pointer' } }, 'Voltar à escolha de módulos'))));
+      if (screen === "supermercado") return h('div', { className: 'supermercado-integrado', style:{width:'100%',minHeight:'calc(100vh - 80px)',background:'var(--paper)',border:'1px solid var(--line)',borderRadius:16,overflow:'hidden',boxShadow:'0 8px 26px rgba(38,33,23,.06)'} }, h('iframe', { title:'Meu Supermercado', src:'/supermercado.html?tab=lista', style:{display:'block',width:'100%',height:'calc(100vh - 100px)',minHeight:720,border:0,background:'#ECE8DD'}, allow:'camera; autoplay' }));
       // O sistema não fica mais bloqueado enquanto sincroniza os dados da nuvem.
       // A tela abre imediatamente e os dados são preenchidos assim que o Supabase responder.
       return h('div', { className: 'fatura-app-layout' },
@@ -6349,7 +6373,8 @@
               h('button', { className: cadastroTab === "depara" ? "active" : "", onClick: () => { setCadastroTab("depara"); setScreen("cadastros"); } }, "⚙️ Regras Automáticas"),
               h('button',{className:cadastroTab==="parametros"?"active":"",onClick:()=>{setCadastroTab("parametros");setParamTipo("PAGAMENTO");setScreen("cadastros");}},"🔧 Tipos de Movimentação"),
               h('button',{className:cadastroTab==="api"?"active":"",onClick:()=>{setCadastroTab("api");setScreen("cadastros");}},"🔌 API"),
-              h('button',{className:cadastroTab==="contabilidade"?"active":"",onClick:()=>{setCadastroTab("contabilidade");setContabTab("plano");setScreen("cadastros-contabilidade");}}, "📚 Contabilidade")
+              h('button',{className:cadastroTab==="contabilidade"?"active":"",onClick:()=>{setCadastroTab("contabilidade");setContabTab("plano");setScreen("cadastros-contabilidade");}}, "📚 Contabilidade"),
+              h('button',{className:cadastroTab==="supermercado"?"active":"",onClick:()=>{setCadastroTab("supermercado");setScreen("cadastros");}},"🛒 Supermercado")
             )
           ),
 
@@ -6757,6 +6782,10 @@
               h('button',{className:cadastroTab==="parametros"?"active":"",onClick:()=>{setCadastroTab("parametros");setParamTipo("PAGAMENTO");setScreen("cadastros");}},"🔧 Tipos de Movimentação"),
               h('button',{className:cadastroTab==="api"?"active":"",onClick:()=>{setCadastroTab("api");setScreen("cadastros");}},"🔌 API"),
               h('button',{className:cadastroTab==="contabilidade"?"active":"",onClick:()=>{setCadastroTab("contabilidade");setContabTab("plano");setScreen("cadastros-contabilidade");}}, "📚 Contabilidade")
+            ),
+            cadastroTab === "supermercado" && h('div', { style:{border:'1px solid var(--line)',borderRadius:14,overflow:'hidden',background:'var(--card)'} },
+              h('div', { style:{padding:'12px 16px',borderBottom:'1px solid var(--line)',fontWeight:750,color:'var(--ink)'} }, 'Cadastros do Supermercado'),
+              h('iframe', { title:'Cadastros do Supermercado', src:'/supermercado.html?tab=cadastros', style:{display:'block',width:'100%',height:'calc(100vh - 230px)',minHeight:620,border:0,background:'#ECE8DD'}, allow:'camera; autoplay' })
             ),
             cadastroTab === "api" && h(React.Fragment, null,
               h('div',{className:'sub-nav',style:{marginBottom:14}},
@@ -7609,6 +7638,10 @@
               )
             ),
 
+            relatorioTab === "fatura" && h('div', { style: { display:'flex', alignItems:'center', justifyContent:'space-between', gap:16, flexWrap:'wrap', padding:'17px 20px', marginBottom:16, borderRadius:14, border:'1px solid #D8D0BC', background:'linear-gradient(115deg,#F8F5EC 0%,#FFFFFF 100%)', boxShadow:'0 5px 16px rgba(38,33,23,.045)' } },
+              h('div', null, h('div', { style:{fontSize:11,fontWeight:800,letterSpacing:'.08em',textTransform:'uppercase',color:'var(--ink-soft)'} }, 'Valor total das faturas restantes'), h('div', { style:{fontSize:12,color:'var(--ink-soft)',marginTop:4} }, 'Parcelas em aberto a partir da competência selecionada, descontadas as faturas já baixadas')),
+              h('div', { style:{fontSize:25,fontWeight:850,color:'var(--green)',whiteSpace:'nowrap'} }, showMoney(totalFaturasRestantes))
+            ),
             relatorioPainelBI,
             h('div',{style:{display:'flex',justifyContent:'flex-start',margin:'4px 0 16px'}},h('button',{type:'button',className:mostrarTabelaRelatorio?'action-btn':'primary',onClick:()=>setMostrarTabelaRelatorio(v=>!v),style:{display:'inline-flex',alignItems:'center',gap:9,borderRadius:11,padding:'11px 17px',fontWeight:750,boxShadow:mostrarTabelaRelatorio?'none':'0 5px 14px rgba(40,90,75,.18)'}},mostrarTabelaRelatorio?'− Ocultar lançamentos':'＋ Exibir lançamentos')),
 
