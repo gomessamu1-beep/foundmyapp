@@ -86,7 +86,7 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 </section>
 <section id="tab-produtos" class="hidden">
 <div class="panel"><div class="row" style="align-items:center;justify-content:space-between;gap:10px"><h2>Cadastro de produtos</h2><button id="newProductBtn">+ Novo produto</button></div><p class="muted">Cadastre produtos mesmo que ainda não tenham sido incluídos em uma compra.</p><div class="grid"><div class="field wide"><label>Buscar produto ou código</label><input id="productSearch" placeholder="Digite nome ou código de barras"></div></div><div id="productsList" style="margin-top:10px"></div>
-<div id="productEditorOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="productEditorTitle"><div id="productEditor" class="modal-card hidden">
+<div id="productEditorOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="productEditorTitle"><div id="productEditor" class="modal-card">
 <div class="modal-heading"><h3 id="productEditorTitle">Cadastrar produto</h3><button type="button" class="modal-close" id="closeProductEditorBtn" aria-label="Fechar">×</button></div>
 <div class="grid">
 <div class="field wide"><label>Nome do produto</label><input id="editProductName" placeholder="Nome do produto"></div>
@@ -358,8 +358,7 @@ window.editProduct=id=>{
  $('productEditorTitle').textContent='Editar produto';
  $('saveProductBtn').textContent='Salvar alterações';
  $('productEditorMsg').textContent='';
- $('productEditor').classList.remove('hidden');
- $('productEditor').scrollIntoView({behavior:'smooth',block:'center'});
+ $('productEditorOverlay').classList.remove('hidden');
 };
 window.deleteProduct=async id=>{
  const p=products.find(x=>x.id===id);if(!p)return;
