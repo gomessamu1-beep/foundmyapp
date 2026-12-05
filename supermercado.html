@@ -51,7 +51,7 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 </style>
 </head>
 <body>
-<header><div class="brand">🛒 Meu Supermercado</div><div class="sub">Módulo integrado à plataforma FoundMyApp</div><a class="back-home" href="./index.html" aria-label="Voltar ao FoundMyApp">← Voltar ao FoundMyApp</a></header>
+<header><div class="brand">🛒 Meu Supermercado</div><div class="sub">Módulo integrado à plataforma FoundMyApp</div><a class="back-home" href="./index.html" id="backToModulesBtn" aria-label="Voltar aos módulos">← Voltar aos módulos</a></header>
 <main>
 <div id="startupStatus" class="panel muted">Conectando ao FoundMyApp...</div>
 <section id="appPanel" class="hidden">
@@ -59,8 +59,11 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 <div class="stat"><small>Total da lista atual</small><strong id="currentTotal">R$ 0,00</strong></div>
 <div class="stat"><small>Itens na lista</small><strong id="itemCount">0</strong></div>
 </div>
-<nav class="tabs">
-<button class="active" data-tab="lista">🛒 Minha lista</button><button data-tab="historico">📊 Histórico e preços</button><button data-tab="produtos">📦 Produtos</button><button data-tab="categorias">🏷️ Categorias</button><button data-tab="marcas">🏭 Marcas</button>
+<nav class="tabs" aria-label="Menu principal">
+<button class="active" data-main-tab="lista">🛒 Minha lista</button><button data-main-tab="historico">📊 Histórico e preços</button><button data-main-tab="cadastros" id="cadastrosMenuBtn">🗂️ Cadastros</button>
+</nav>
+<nav id="cadastrosSubmenu" class="tabs hidden" aria-label="Cadastros">
+<button type="button" data-tab="produtos">📦 Produtos</button><button type="button" data-tab="categorias">🏷️ Categorias</button><button type="button" data-tab="marcas">🏭 Marcas</button>
 </nav>
 <section id="tab-lista">
 <div class="panel">
@@ -135,6 +138,10 @@ if(!window.supabase?.createClient){
  throw new Error('Biblioteca de conexão não carregada.');
 }
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const backToModulesBtn=document.getElementById('backToModulesBtn');
+if(backToModulesBtn)backToModulesBtn.addEventListener('click',event=>{
+ if(window.parent!==window){event.preventDefault();window.parent.postMessage({type:'FOUND_MY_APP_BACK_TO_MODULES'},window.location.origin);}
+});
 let user=null, currentList=null, items=[], products=[], purchases=[];
 const $=id=>document.getElementById(id);
 const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
@@ -143,6 +150,9 @@ const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'
 function activateTab(tab,save=true){
  const allowed=['lista','historico','produtos','categorias','marcas'];
  if(!allowed.includes(tab))tab='lista';
+ const cadastroAtivo=['produtos','categorias','marcas'].includes(tab);
+ document.querySelectorAll('[data-main-tab]').forEach(x=>x.classList.toggle('active',x.dataset.mainTab===(cadastroAtivo?'cadastros':tab)));
+ $('cadastrosSubmenu').classList.toggle('hidden',!cadastroAtivo);
  document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));
  allowed.forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==tab));
  if(save&&user?.id){try{localStorage.setItem('meuSupermercado:lastTab:'+user.id,tab)}catch(e){}}
@@ -150,6 +160,7 @@ function activateTab(tab,save=true){
  if(tab==='produtos')loadProducts();
  if(tab==='categorias'||tab==='marcas')loadSupermarketMasters();
 }
+document.querySelectorAll('[data-main-tab]').forEach(b=>b.onclick=()=>activateTab(b.dataset.mainTab==='cadastros'?'produtos':b.dataset.mainTab));
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>activateTab(b.dataset.tab));
 let foundProduct=null;
 function showProductPreview(product){
