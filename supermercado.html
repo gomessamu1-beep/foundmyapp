@@ -310,7 +310,8 @@ window.deleteSupermarketMaster=async(table,id)=>{
  if(r.error){alert(r.error.message);return}
  await loadSupermarketMasters();
 };
-let activeMasterTable='supermarket_categories';\nlet editingMasterId=null;
+let activeMasterTable='supermarket_categories';
+let editingMasterId=null;
 function openMasterEditor(table){
  activeMasterTable=table;
  const category=table==='supermarket_categories';
