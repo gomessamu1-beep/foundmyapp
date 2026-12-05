@@ -48,10 +48,26 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 @media(max-width:560px){.modal-overlay{align-items:flex-start;padding:8px}.modal-card,#productEditor{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:14px;border-radius:13px}#productEditor .grid{grid-template-columns:minmax(0,1fr)}#productEditor .field.wide{grid-column:1}#productEditor .actions{bottom:-14px}.modal-heading h3{font-size:16px}}
 
 @media(max-width:560px){main{padding:12px 10px 35px}.panel{padding:13px;border-radius:13px}.grid{grid-template-columns:1fr 1fr}.brand{font-size:19px}.actions button{flex:1}.total{font-size:22px}}
+
+#supermarketLayout{min-height:100vh}
+#supermarketSidebar{position:fixed;inset:0 auto 0 0;width:250px;background:#FAF8F2;border-right:1px solid #D8D0BC;display:flex;flex-direction:column;padding:24px 16px;z-index:20;overflow-y:auto}
+#supermarketSidebar .sidebar-brand{font-size:16px;font-weight:800;display:flex;align-items:center;gap:10px;padding:0 8px;margin-bottom:28px;color:#262117}
+#supermarketSidebar nav{display:flex;flex-direction:column;gap:6px}
+#supermarketSidebar button{width:100%;display:flex;align-items:center;gap:10px;text-align:left;background:transparent;color:#514b40;padding:12px 13px;border-radius:8px;font-size:14px}
+#supermarketSidebar button:hover{background:#ECE8DD;color:#244328}
+#supermarketSidebar button.active{background:#244328;color:#fff}
+#supermarketSidebar .submenu{padding-left:16px;margin-top:3px}
+#supermarketSidebar .submenu button{font-size:13px;padding:10px 12px}
+#supermarketSidebar .sidebar-spacer{flex:1;min-height:20px}
+#supermarketContent{margin-left:250px;min-width:0}
+#supermarketContent header{padding:16px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+#supermarketContent main{max-width:1180px}
+.back-home{margin:0;white-space:nowrap}
+@media(max-width:700px){#supermarketSidebar{width:68px;padding:18px 9px}#supermarketSidebar .sidebar-label{display:none}#supermarketSidebar .sidebar-brand{justify-content:center;padding:0;margin-bottom:22px}#supermarketSidebar button{justify-content:center;padding:12px 8px;font-size:18px}#supermarketSidebar .submenu{padding-left:0}#supermarketSidebar .submenu button{font-size:17px}#supermarketContent{margin-left:68px}#supermarketContent header{padding:13px 12px;align-items:flex-start;flex-direction:column}#supermarketContent main{padding:12px 9px 35px}.back-home{font-size:12px;padding:8px 10px}}
 </style>
 </head>
 <body>
-<header><div class="brand">🛒 Meu Supermercado</div><div class="sub">Módulo integrado à plataforma FoundMyApp</div><a class="back-home" href="./index.html" id="backToModulesBtn" aria-label="Voltar aos módulos">← Voltar aos módulos</a></header>
+<div id="supermarketLayout"><aside id="supermarketSidebar"><div class="sidebar-brand"><span>🛒</span><span class="sidebar-label">Meu Supermercado</span></div><nav aria-label="Menu principal"><button type="button" class="active" data-main-tab="lista"><span>🛒</span><span class="sidebar-label">Minha lista</span></button><button type="button" data-main-tab="historico"><span>📊</span><span class="sidebar-label">Histórico e preços</span></button><button type="button" data-main-tab="cadastros" id="cadastrosMenuBtn"><span>🗂️</span><span class="sidebar-label">Cadastros</span></button><div id="cadastrosSubmenu" class="submenu hidden"><button type="button" data-tab="produtos"><span>📦</span><span class="sidebar-label">Produtos</span></button><button type="button" data-tab="categorias"><span>🏷️</span><span class="sidebar-label">Categorias</span></button><button type="button" data-tab="marcas"><span>🏭</span><span class="sidebar-label">Marcas</span></button></div></nav><div class="sidebar-spacer"></div></aside><div id="supermarketContent"><header><div><div class="brand">🛒 Meu Supermercado</div><div class="sub">Módulo integrado à plataforma FoundMyApp</div></div><a class="back-home" href="./index.html" id="backToModulesBtn" aria-label="Escolher módulos">▦ Escolher módulos</a></header>
 <main>
 <div id="startupStatus" class="panel muted">Conectando ao FoundMyApp...</div>
 <section id="appPanel" class="hidden">
@@ -59,12 +75,7 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 <div class="stat"><small>Total da lista atual</small><strong id="currentTotal">R$ 0,00</strong></div>
 <div class="stat"><small>Itens na lista</small><strong id="itemCount">0</strong></div>
 </div>
-<nav class="tabs" aria-label="Menu principal">
-<button class="active" data-main-tab="lista">🛒 Minha lista</button><button data-main-tab="historico">📊 Histórico e preços</button><button data-main-tab="cadastros" id="cadastrosMenuBtn">🗂️ Cadastros</button>
-</nav>
-<nav id="cadastrosSubmenu" class="tabs hidden" aria-label="Cadastros">
-<button type="button" data-tab="produtos">📦 Produtos</button><button type="button" data-tab="categorias">🏷️ Categorias</button><button type="button" data-tab="marcas">🏭 Marcas</button>
-</nav>
+
 <section id="tab-lista">
 <div class="panel">
 <h2>Lista de compras</h2>
@@ -126,7 +137,7 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 
 </section>
 <footer>Meu Supermercado · Dados sincronizados com segurança na nuvem<br>Pesquisa de produtos: Open Food Facts</footer>
-</main>
+</main></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
