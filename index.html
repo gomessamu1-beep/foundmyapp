@@ -244,11 +244,6 @@
       const [contabBalanceteDestacarInvertidas, setContabBalanceteDestacarInvertidas] = useState(false);
       const [contabBalanceteDestacarSinteticas, setContabBalanceteDestacarSinteticas] = useState(false);
       const [contabBalanceteOpcoesAbertas, setContabBalanceteOpcoesAbertas] = useState(false);
-      const [contabBalancetePersonalizarAberto, setContabBalancetePersonalizarAberto] = useState(false);
-      const [contabBalanceteCores, setContabBalanceteCores] = useState(() => {
-        const padrao = {1:{fundo:"#E9EEE9",fonte:"#243328"},2:{fundo:"#F3F5F3",fonte:"#243328"},3:{fundo:"#FFFFFF",fonte:"#242424"},4:{fundo:"#FFFFFF",fonte:"#242424"},5:{fundo:"#FFFFFF",fonte:"#242424"},6:{fundo:"#FFFFFF",fonte:"#242424"}};
-        try { const salvo=JSON.parse(localStorage.getItem("foundmyapp_balancete_cores")||"null"); return salvo&&typeof salvo==="object"?{...padrao,...salvo}:padrao; } catch(e) { return padrao; }
-      });
       const [contabAssinaturas, setContabAssinaturas] = useState({responsavelNome:"",responsavelCpf:"",responsavelCargo:"",contadorNome:"",contadorCpf:"",contadorCrc:""});
       const [contabPdfModalAberto, setContabPdfModalAberto] = useState(false);
       const [contabRazaoContaId, setContabRazaoContaId] = useState("");
@@ -6394,7 +6389,7 @@
             h('div', { className: 'sub-nav', style: { marginBottom: 16 } },
               screen === "cadastros-contabilidade" ? h(React.Fragment,null,
                 h('button', { className: contabTab === "plano" ? "active" : "", onClick: () => setContabTab("plano") }, "Plano de Contas"),
-                h('button',{className:contabTab==="naturezas"?"active":"",onClick:()=>{setContabTab("naturezas");}}, "Natureza das Contas"),
+                h('button',{className:contabTab==="naturezas"?"active":"",onClick:()=>setContabTab("naturezas")},"Natureza das Contas"),
                 h('button',{className:contabTab==="assinaturas"?"active":"",onClick:()=>{setContabTab("assinaturas");carregarAssinaturasContabeis();}},"Assinaturas"),
                 h('button',{className:contabTab==="parametros"?"active":"",onClick:()=>{setContabTab("parametros");setParamTipo("PAGAMENTO");}},"Parâmetros Contábeis")
               ) : h(React.Fragment,null,
@@ -6414,14 +6409,14 @@
             ]),
             contabTab === "naturezas" && h("div",{className:"form-card",style:{padding:16,border:"1px solid var(--line)"}},
               h("h3",{style:{marginTop:0}},"Natureza das Contas"),
-              h("p",{style:{fontSize:13,color:"var(--ink-soft)"}},"Defina se o saldo normal de cada grupo é devedor ou credor. O Balancete destacará como invertido o saldo que estiver no lado oposto."),
+              h("p",{style:{fontSize:13,color:"var(--ink-soft)"}},"Defina o lado normal de cada grupo. O Balancete identificará como invertido o saldo no lado oposto."),
               ["ATIVO","PASSIVO","RECEITA","DESPESA"].map(grupo=>h("div",{key:grupo,style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:12,border:"1px solid var(--line)",borderRadius:8,marginBottom:8}},
                 h("strong",null,grupo.charAt(0)+grupo.slice(1).toLowerCase()),
                 h("select",{value:contabNaturezasSaldo[grupo],onChange:e=>setContabNaturezasSaldo(prev=>{const novo={...prev,[grupo]:e.target.value};try{localStorage.setItem("foundmyapp-contab-naturezas-saldo",JSON.stringify(novo));}catch(err){}return novo;})},
                   h("option",{value:"DEVEDORA"},"Devedora"),h("option",{value:"CREDORA"},"Credora")
                 )
               )),
-              h("p",{style:{fontSize:12,color:"var(--ink-soft)",marginBottom:0}},"Padrão inicial: Ativo e Despesa devedoras; Passivo e Receita credoras. As alterações são salvas automaticamente neste dispositivo.")
+              h("p",{style:{fontSize:12,color:"var(--ink-soft)",marginBottom:0}},"Padrão: Ativo e Despesa devedoras; Passivo e Receita credoras. Salvo automaticamente neste dispositivo.")
             ),
             contabErro && contabTab !== "parametros" && h('div', { className: 'warning-box', style: { marginBottom: 12 } }, contabErro),
             contabLoading && h('div', { style: { padding: 12, color: 'var(--ink-soft)' } }, "Carregando dados contábeis..."),
@@ -6693,34 +6688,18 @@
                 h("h3",null,contabRelatorioTipo==="dre"?"Demonstração do Resultado (DRE)":contabRelatorioTipo==="balanco"?"Balanço Patrimonial":"Balancete de Verificação"),
                 contabRelatorioTipo==="balancete" && h("div",{style:{display:"flex",justifyContent:"flex-end",alignItems:"center",margin:"8px 0 12px"}},
                   h("button",{type:"button",className:"action-btn",onClick:()=>setContabBalanceteOpcoesAbertas(true),style:{display:"inline-flex",alignItems:"center",gap:8,minWidth:112,justifyContent:"center",fontWeight:700}},h(Settings,{size:15})," Opções"),
-                  h("button",{type:"button",className:"action-btn",onClick:()=>setContabBalancetePersonalizarAberto(true),style:{display:"inline-flex",alignItems:"center",gap:8,minWidth:132,justifyContent:"center",fontWeight:700}},h(Settings,{size:15})," Personalizar"),
-                  contabBalancetePersonalizarAberto && h("div",{className:"modal-overlay",style:{zIndex:10120},onMouseDown:e=>{if(e.target===e.currentTarget)setContabBalancetePersonalizarAberto(false);}},
-                    h("div",{className:"modal-content",style:{maxWidth:680}},[
-                      h("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,marginBottom:8}},h("div",null,h("h3",{id:"contab-balancete-personalizar-titulo",style:{margin:0}},"Personalizar Balancete"),h("p",{style:{fontSize:13,color:"var(--ink-soft)",margin:"5px 0 0"}},"Escolha as cores de fundo e da fonte de cada nível.")),h("button",{type:"button",className:"action-btn",onClick:()=>setContabBalancetePersonalizarAberto(false)},"✕")),
-                      h("div",{style:{display:"grid",gridTemplateColumns:"minmax(100px,1fr) minmax(130px,1fr) minmax(130px,1fr)",gap:10,padding:"0 10px",fontSize:12,fontWeight:700,color:"var(--ink-soft)"}},h("span",null,"NÍVEL"),h("span",null,"COR DE FUNDO"),h("span",null,"COR DA FONTE")),
-                      ...Array.from({length:Math.max(1,Math.min(6,String(contabMascara||"#.#.##.##.######").split(".").filter(Boolean).length))},(_,i)=>{
-                        const nivel=i+1,cores=contabBalanceteCores[nivel]||{fundo:"#FFFFFF",fonte:"#242424"};
-                        return h("div",{key:nivel,style:{display:"grid",gridTemplateColumns:"minmax(100px,1fr) minmax(130px,1fr) minmax(130px,1fr)",gap:10,alignItems:"center",padding:10,border:"1px solid var(--line)",borderRadius:8,marginTop:8}},
-                          h("strong",null,"Nível "+nivel),
-                          h("label",{style:{display:"flex",alignItems:"center",gap:8}},h("input",{type:"color",value:cores.fundo,onChange:e=>setContabBalanceteCores(prev=>{const next={...prev,[nivel]:{...(prev[nivel]||{}),fundo:e.target.value}};localStorage.setItem("foundmyapp_balancete_cores",JSON.stringify(next));return next;}),style:{width:42,height:34,padding:2}}),cores.fundo.toUpperCase()),
-                          h("label",{style:{display:"flex",alignItems:"center",gap:8}},h("input",{type:"color",value:cores.fonte,onChange:e=>setContabBalanceteCores(prev=>{const next={...prev,[nivel]:{...(prev[nivel]||{}),fonte:e.target.value}};localStorage.setItem("foundmyapp_balancete_cores",JSON.stringify(next));return next;}),style:{width:42,height:34,padding:2}}),cores.fonte.toUpperCase())
-                        );
-                      }),
-                      h("div",{style:{display:"flex",justifyContent:"space-between",gap:8,marginTop:18,flexWrap:"wrap"}},h("button",{type:"button",className:"action-btn",onClick:()=>{const padrao={1:{fundo:"#E9EEE9",fonte:"#243328"},2:{fundo:"#F3F5F3",fonte:"#243328"},3:{fundo:"#FFFFFF",fonte:"#242424"},4:{fundo:"#FFFFFF",fonte:"#242424"},5:{fundo:"#FFFFFF",fonte:"#242424"},6:{fundo:"#FFFFFF",fonte:"#242424"}};setContabBalanceteCores(padrao);localStorage.setItem("foundmyapp_balancete_cores",JSON.stringify(padrao));}},"Restaurar padrão"),h("button",{type:"button",className:"primary",onClick:()=>setContabBalancetePersonalizarAberto(false)},"Concluir"))
-                    ])
-                  ),
-                  contabBalanceteOpcoesAbertas && h("div",{className:"modal-overlay",style:{zIndex:10110},onMouseDown:e=>{if(e.target===e.currentTarget)setContabBalanceteOpcoesAbertas(false);}},
-                    h("div",{className:"modal-content",style:{maxWidth:460}},[
-                      h("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}},h("div",null,h("h3",{id:"contab-balancete-opcoes-titulo",style:{margin:0}},"Opções do Balancete"),h("p",{style:{fontSize:13,color:"var(--ink-soft)",margin:"5px 0 0"}},"Selecione os flags que deseja aplicar ao relatório.")),h("button",{type:"button",className:"action-btn",onClick:()=>setContabBalanceteOpcoesAbertas(false)},"✕")),
+                  contabBalanceteOpcoesAbertas && ReactDOM.createPortal(h("div",{role:"presentation",style:{position:"fixed",inset:0,zIndex:2147483000,background:"rgba(0,0,0,.52)",display:"flex",alignItems:"center",justifyContent:"center",padding:16,boxSizing:"border-box"}},
+                    h("section",{role:"dialog","aria-modal":true,"aria-labelledby":"contab-balancete-opcoes-titulo",style:{width:460,maxWidth:"100%",maxHeight:"min(80vh,620px)",overflowY:"auto",padding:24,background:"var(--card)",border:"1px solid var(--line)",borderRadius:18,boxShadow:"0 22px 70px rgba(0,0,0,.32)",display:"flex",flexDirection:"column",gap:18,boxSizing:"border-box"}},
+                      h("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,paddingBottom:12,borderBottom:"1px solid var(--line)"}},h("div",null,h("strong",{id:"contab-balancete-opcoes-titulo",style:{fontSize:17,display:"block"}},"Opções do Balancete"),h("span",{style:{fontSize:12,color:"var(--ink-soft)"}},"Selecione os flags que deseja aplicar ao relatório.")),h("button",{type:"button",onClick:()=>setContabBalanceteOpcoesAbertas(false),title:"Fechar opções", "aria-label":"Fechar opções",style:{border:0,background:"transparent",fontSize:25,cursor:"pointer",color:"var(--ink-soft)",padding:"0 5px"}},"×")),
                       h("div",{style:{display:"flex",flexDirection:"column",gap:10}},
-                        h("label",{style:{display:"flex",alignItems:"center",gap:12,cursor:"pointer",fontSize:14,fontWeight:600,minHeight:44,padding:"10px 12px",border:"1px solid var(--line)",borderRadius:7}},h("input",{type:"checkbox",checked:contabBalanceteZebrado,onChange:e=>setContabBalanceteZebrado(e.target.checked),style:{width:17,height:17,margin:0,accentColor:"var(--primary)"}}),h("span",{style:{flex:1}},"Linhas zebradas")),
-                        h("label",{style:{display:"flex",alignItems:"center",gap:12,cursor:"pointer",fontSize:14,fontWeight:600,minHeight:44,padding:"10px 12px",border:"1px solid var(--line)",borderRadius:7}},h("input",{type:"checkbox",checked:contabBalanceteDestacarInvertidas,onChange:e=>setContabBalanceteDestacarInvertidas(e.target.checked),style:{width:17,height:17,margin:0,accentColor:"var(--primary)"}}),h("span",{style:{flex:1}},"Destacar contas com saldo invertido")),
-                        h("label",{style:{display:"flex",alignItems:"center",gap:12,cursor:"pointer",fontSize:14,fontWeight:600,minHeight:44,padding:"10px 12px",border:"1px solid var(--line)",borderRadius:7}},h("input",{type:"checkbox",checked:contabBalanceteDestacarSinteticas,onChange:e=>setContabBalanceteDestacarSinteticas(e.target.checked),style:{width:17,height:17,margin:0,accentColor:"var(--primary)"}}),h("span",{style:{flex:1}},"Destacar contas sintéticas"))
+                        h("label",{style:{display:"flex",alignItems:"center",gap:13,cursor:"pointer",fontSize:14,fontWeight:600,minHeight:48,padding:"11px 14px",border:"1px solid var(--line)",borderRadius:11,background:"#F6F7F5",boxSizing:"border-box"}},h("input",{type:"checkbox",checked:contabBalanceteZebrado,onChange:e=>setContabBalanceteZebrado(e.target.checked),style:{width:17,height:17,margin:0,flex:"0 0 17px",accentColor:"var(--primary)"} }),h("span",{style:{flex:1,lineHeight:1.4}},"Linhas zebradas")),
+                        h("label",{style:{display:"flex",alignItems:"center",gap:13,cursor:"pointer",fontSize:14,fontWeight:600,minHeight:48,padding:"11px 14px",border:"1px solid var(--line)",borderRadius:11,background:"var(--surface,rgba(127,127,127,.06))",boxSizing:"border-box"}},h("input",{type:"checkbox",checked:contabBalanceteDestacarInvertidas,onChange:e=>setContabBalanceteDestacarInvertidas(e.target.checked),style:{width:17,height:17,margin:0,flex:"0 0 17px",accentColor:"var(--primary)"} }),h("span",{style:{flex:1,lineHeight:1.4}},"Destacar contas com saldo invertido")),
+                        h("label",{style:{display:"flex",alignItems:"center",gap:13,cursor:"pointer",fontSize:14,fontWeight:600,minHeight:48,padding:"11px 14px",border:"1px solid var(--line)",borderRadius:11,background:"var(--surface,rgba(127,127,127,.06))",boxSizing:"border-box"}},h("input",{type:"checkbox",checked:contabBalanceteDestacarSinteticas,onChange:e=>setContabBalanceteDestacarSinteticas(e.target.checked),style:{width:17,height:17,margin:0,flex:"0 0 17px",accentColor:"var(--primary)"} }),h("span",{style:{flex:1,lineHeight:1.4}},"Destacar contas sintéticas"))
                       ),
-                      h("div",{style:{display:"flex",justifyContent:"flex-end",marginTop:18}},h("button",{type:"button",className:"primary",onClick:()=>setContabBalanceteOpcoesAbertas(false)},"Concluir"))
-                    ])
-                  ),
-                  
+                      h("div",{style:{display:"flex",justifyContent:"flex-end",paddingTop:12,borderTop:"1px solid var(--line)"}},h("button",{type:"button",className:"primary",onClick:()=>setContabBalanceteOpcoesAbertas(false)},"Concluir"))
+                    )
+                  ), document.body)
+                ),
                 h("table",{id:contabRelatorioTipo==="balancete"?"contab-balancete-tabela":undefined,style:{width:"100%",minWidth:900,tableLayout:"fixed",borderCollapse:"collapse"}},[
                   h("colgroup",null,[17,35,12,12,12,12].map((largura,i)=>h("col",{key:i,style:{width:largura+"%"}}))),
                   h("thead",null,h("tr",null,(contabRelatorioTipo==="balancete"||contabRelatorioTipo==="balanco"?["Código","Conta","Saldo Inicial","Débito","Crédito","Saldo Final"]:["Código","Conta","Débitos","Créditos","Saldo Devedor","Saldo Credor"]).map((v,i)=>h("th",{key:i,className:i>1?"right":"",style:{boxSizing:"border-box",whiteSpace:"nowrap",textAlign:i>1?"right":"left"}},v)))),
@@ -6778,11 +6757,9 @@
                       const zebrarLinha=contabBalanceteZebrado&&indiceLinhaBalancete%2===1;
                       const fundoLinha=destacarLinha?"rgba(220,38,38,.13)":zebrarLinha?"#f1f5f9":conta.tipo==="SINTETICA"?"var(--surface-2)":"transparent";
                       indiceLinhaBalancete++;
-                      const nivelPersonalizado=nivelConta(conta)+1;
-                      const coresNivel=contabBalanceteCores[nivelPersonalizado]||{};
-                      const estiloCelula={backgroundColor:coresNivel.fundo||fundoLinha,color:destacarLinha?"#b91c1c":(coresNivel.fonte||undefined)};
+                      const estiloCelula={backgroundColor:fundoLinha,color:destacarLinha?"#b91c1c":undefined};
                       linhas.push(h("tr",{key:conta.id,style:{fontWeight:contabBalanceteDestacarSinteticas&&conta.tipo==="SINTETICA"?700:400}},[
-                        h("td",{style:estiloCelula},conta.codigo),h("td",{title:conta.descricao,style:{...estiloCelula,paddingLeft:(nivelConta(conta)*8+8)+"px",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}},conta.tipo==="ANALITICA"?h("button",{type:"button",title:conta.descricao,onClick:()=>{setContabRelatorioTipo("razao");setContabRazaoContaId(String(conta.id));setContabRazaoBusca("");},style:{display:"block",maxWidth:"100%",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",textAlign:"left",border:0,background:"transparent",padding:0,color:destacarLinha?"#b91c1c":(coresNivel.fonte||"var(--primary)"),textDecoration:"none",cursor:"pointer",font: "inherit",fontWeight:400}},conta.descricao):conta.descricao),
+                        h("td",{style:estiloCelula},conta.codigo),h("td",{title:conta.descricao,style:{...estiloCelula,paddingLeft:(nivelConta(conta)*8+8)+"px",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}},conta.tipo==="ANALITICA"?h("button",{type:"button",title:conta.descricao,onClick:()=>{setContabRelatorioTipo("razao");setContabRazaoContaId(String(conta.id));setContabRazaoBusca("");},style:{display:"block",maxWidth:"100%",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",textAlign:"left",border:0,background:"transparent",padding:0,color:destacarLinha?"#b91c1c":"var(--primary)",textDecoration:"none",cursor:"pointer",font: "inherit",fontWeight:400}},conta.descricao):conta.descricao),
                         h("td",{className:"right num",style:estiloCelula},formatBRL(saldoInicial)),
                         h("td",{className:"right num",style:estiloCelula},formatBRL(debito)),
                         h("td",{className:"right num",style:estiloCelula},formatBRL(credito)),
