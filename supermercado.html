@@ -64,10 +64,62 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 #supermarketContent main{max-width:1180px}
 .back-home{margin:0;white-space:nowrap}
 @media(max-width:700px){#supermarketSidebar{width:68px;padding:18px 9px}#supermarketSidebar .sidebar-label{display:none}#supermarketSidebar .sidebar-brand{justify-content:center;padding:0;margin-bottom:22px}#supermarketSidebar button{justify-content:center;padding:12px 8px;font-size:18px}#supermarketSidebar .submenu{padding-left:0}#supermarketSidebar .submenu button{font-size:17px}#supermarketContent{margin-left:68px}#supermarketContent header{padding:13px 12px;align-items:flex-start;flex-direction:column}#supermarketContent main{padding:12px 9px 35px}.back-home{font-size:12px;padding:8px 10px}}
+
+/* Mesmo padrão de navegação lateral do Financeiro */
+#supermarketLayout{min-height:100vh;display:flex;background:var(--bg)}
+#supermarketSidebar.sidebar{position:fixed;left:0;top:0;bottom:0;width:220px;height:100vh;background:var(--white);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:20px 12px;z-index:300;overflow-x:hidden;overflow-y:auto;white-space:nowrap;transition:all .3s ease}
+#supermarketSidebar .sidebar-brand{font-weight:700;font-size:16px;color:var(--ink);display:flex;align-items:center;gap:10px;margin-bottom:22px;padding-left:8px;width:100%;box-sizing:border-box}
+#supermarketSidebar .sidebar-nav{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
+#supermarketSidebar .sidebar-nav button{width:100%;background:none;border:0;text-align:left;padding:10px 11px;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer;border-radius:6px;display:flex;align-items:center;gap:10px;transition:all .2s;overflow:hidden}
+#supermarketSidebar .sidebar-nav button:hover{background:var(--bg);color:var(--ink)}
+#supermarketSidebar .sidebar-nav button.active{background:var(--green);color:#fff;font-weight:600}
+#supermarketSidebar .sidebar-nav .submenu{display:flex;flex-direction:column;gap:5px;padding-left:15px}
+#supermarketSidebar .sidebar-nav .submenu button{font-size:12px;padding:9px 10px}
+#supermarketSidebar .nav-text{display:inline;opacity:1;transition:opacity .2s}
+#supermarketSidebar .sidebar-spacer{flex:1;min-height:20px}
+#supermarketSidebar .sidebar-footer{border-top:1px solid var(--line);padding-top:16px;overflow:hidden}
+#supermarketContent{margin-left:220px;min-width:0;flex:1;display:flex;flex-direction:column}
+#supermarketContent header{background:transparent;color:var(--ink);box-shadow:none;position:relative;top:auto;padding:16px 24px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}
+#supermarketContent main{width:100%;max-width:none;padding:18px 24px 48px}
+#supermarketContent .mobile-menu-button{display:none;background:var(--white);color:var(--green);border:1px solid var(--line);padding:9px 11px}
+#supermarketSidebar .module-choice{font-weight:650}
+#supermarketSidebar .module-choice .nav-text{white-space:nowrap}
+#supermarketSidebar .sidebar-brand .brand-mark{font-size:22px}
+#supermarketSidebar .sidebar-brand .nav-text{font-size:15px}
+#supermarketSidebar .submenu.hidden{display:none!important}
+@media(max-width:850px){
+ #supermarketSidebar.sidebar{width:65px;padding:24px 12px}
+ #supermarketSidebar .nav-text{opacity:0;visibility:hidden;display:none}
+ #supermarketSidebar .sidebar-brand{padding-left:4px;justify-content:center}
+ #supermarketSidebar .sidebar-nav button{padding:12px;justify-content:center}
+ #supermarketContent{margin-left:65px}
+ #supermarketSidebar:hover,#supermarketSidebar:active,#supermarketSidebar:focus-within{width:260px;padding:24px 16px;box-shadow:4px 0 24px rgba(0,0,0,.15)}
+ #supermarketSidebar:hover .nav-text,#supermarketSidebar:active .nav-text,#supermarketSidebar:focus-within .nav-text{opacity:1;visibility:visible;display:inline}
+ #supermarketSidebar:hover .sidebar-nav button{justify-content:flex-start}
+ #supermarketContent header{padding:14px 16px}
+ #supermarketContent main{padding:14px 12px 35px}
+}
+@media(max-width:600px){
+ #supermarketSidebar.sidebar{width:min(285px,84vw);max-width:84vw;padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-105%);transition:transform .25s ease;box-shadow:none}
+ #supermarketSidebar.sidebar.mobile-open{transform:translateX(0);box-shadow:6px 0 28px rgba(0,0,0,.2)}
+ #supermarketSidebar .nav-text{display:inline!important;opacity:1!important;visibility:visible!important}
+ #supermarketSidebar .sidebar-brand{justify-content:flex-start;padding-left:8px;margin-bottom:22px}
+ #supermarketSidebar .sidebar-nav{gap:7px}
+ #supermarketSidebar .sidebar-nav button{width:100%;min-height:46px;padding:12px 14px;justify-content:flex-start;font-size:15px}
+ #supermarketSidebar:hover,#supermarketSidebar:active,#supermarketSidebar:focus-within{width:min(285px,84vw);max-width:84vw;transform:translateX(-105%)}
+ #supermarketSidebar.mobile-open:hover,#supermarketSidebar.mobile-open:active,#supermarketSidebar.mobile-open:focus-within{transform:translateX(0)}
+ #supermarketContent{margin-left:0;width:100%}
+ #supermarketContent header{padding:12px 14px;align-items:center;flex-direction:row}
+ #supermarketContent .mobile-menu-button{display:inline-flex}
+ #supermarketContent main{padding:12px 10px 35px}
+ #supermarketSidebarBackdrop{display:block}
+}
+#supermarketSidebarBackdrop{display:none;position:fixed;inset:0;background:#0006;z-index:299}
+#supermarketSidebarBackdrop.visible{display:block}
 </style>
 </head>
 <body>
-<div id="supermarketLayout"><aside id="supermarketSidebar"><div class="sidebar-brand"><span>🛒</span><span class="sidebar-label">Meu Supermercado</span></div><nav aria-label="Menu principal"><button type="button" class="active" data-main-tab="lista"><span>🛒</span><span class="sidebar-label">Minha lista</span></button><button type="button" data-main-tab="historico"><span>📊</span><span class="sidebar-label">Histórico e preços</span></button><button type="button" data-main-tab="cadastros" id="cadastrosMenuBtn"><span>🗂️</span><span class="sidebar-label">Cadastros</span></button><div id="cadastrosSubmenu" class="submenu hidden"><button type="button" data-tab="produtos"><span>📦</span><span class="sidebar-label">Produtos</span></button><button type="button" data-tab="categorias"><span>🏷️</span><span class="sidebar-label">Categorias</span></button><button type="button" data-tab="marcas"><span>🏭</span><span class="sidebar-label">Marcas</span></button></div></nav><div class="sidebar-spacer"></div></aside><div id="supermarketContent"><header><div><div class="brand">🛒 Meu Supermercado</div><div class="sub">Módulo integrado à plataforma FoundMyApp</div></div><a class="back-home" href="./index.html" id="backToModulesBtn" aria-label="Escolher módulos">▦ Escolher módulos</a></header>
+<div id="supermarketLayout"><aside id="supermarketSidebar" class="sidebar"><div class="sidebar-brand"><span class="brand-mark">🛒</span><span class="nav-text">Meu Supermercado</span></div><nav class="sidebar-nav" aria-label="Menu principal"><button type="button" class="module-choice" id="chooseModulesBtn"><span>▦</span><span class="nav-text">Escolher módulos</span></button><button type="button" class="active" data-main-tab="lista"><span>🛒</span><span class="nav-text">Minha lista</span></button><button type="button" data-main-tab="historico"><span>📊</span><span class="nav-text">Histórico e preços</span></button><button type="button" data-main-tab="cadastros" id="cadastrosMenuBtn"><span>🗂️</span><span class="nav-text">Cadastros</span></button><div id="cadastrosSubmenu" class="submenu hidden"><button type="button" data-tab="produtos"><span>📦</span><span class="nav-text">Produtos</span></button><button type="button" data-tab="categorias"><span>🏷️</span><span class="nav-text">Categorias</span></button><button type="button" data-tab="marcas"><span>🏭</span><span class="nav-text">Marcas</span></button></div></nav><div class="sidebar-spacer"></div><div class="sidebar-footer"></div></aside><div id="supermarketSidebarBackdrop"></div><div id="supermarketContent"><header><button type="button" class="mobile-menu-button" id="openSupermarketMenu" aria-label="Abrir menu">☰</button><div><div class="brand">🛒 Meu Supermercado</div><div class="sub">Módulo integrado à plataforma FoundMyApp</div></div></header>
 <main>
 <div id="startupStatus" class="panel muted">Conectando ao FoundMyApp...</div>
 <section id="appPanel" class="hidden">
@@ -149,10 +201,15 @@ if(!window.supabase?.createClient){
  throw new Error('Biblioteca de conexão não carregada.');
 }
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-const backToModulesBtn=document.getElementById('backToModulesBtn');
-if(backToModulesBtn)backToModulesBtn.addEventListener('click',event=>{
- if(window.parent!==window){event.preventDefault();window.parent.postMessage({type:'FOUND_MY_APP_BACK_TO_MODULES'},window.location.origin);}
+const chooseModulesBtn=$('chooseModulesBtn');
+if(chooseModulesBtn)chooseModulesBtn.addEventListener('click',()=>{
+ if(window.parent!==window){window.parent.postMessage({type:'FOUND_MY_APP_BACK_TO_MODULES'},window.location.origin);}
+ else window.location.href='./index.html';
 });
+const supermarketSidebar=$('supermarketSidebar'), supermarketBackdrop=$('supermarketSidebarBackdrop');
+$('openSupermarketMenu')?.addEventListener('click',()=>{supermarketSidebar.classList.add('mobile-open');supermarketBackdrop.classList.add('visible')});
+supermarketBackdrop?.addEventListener('click',()=>{supermarketSidebar.classList.remove('mobile-open');supermarketBackdrop.classList.remove('visible')});
+document.querySelectorAll('#supermarketSidebar button').forEach(b=>b.addEventListener('click',()=>{if(window.innerWidth<=600&&b.id!=='chooseModulesBtn'){supermarketSidebar.classList.remove('mobile-open');supermarketBackdrop.classList.remove('visible')}}));
 let user=null, currentList=null, items=[], products=[], purchases=[];
 const $=id=>document.getElementById(id);
 const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
