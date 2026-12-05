@@ -33,6 +33,15 @@ button.secondary{background:#e8f1eb;color:var(--green)}button.danger{background:
 .lookup-status{font-size:13px;margin-top:8px}
 .image-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:9px;margin-top:12px}.image-result{border:1px solid var(--line);border-radius:10px;padding:8px;background:#fff;min-width:0}.image-result img{width:100%;height:105px;object-fit:contain;background:#f8faf8;border-radius:7px}.image-result .itemmeta{height:32px;overflow:hidden}.image-result button{width:100%;padding:8px;font-size:12px;margin-top:6px}.image-result a{display:block;font-size:11px;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
+.modal-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,23,42,.58);backdrop-filter:blur(3px)}
+.modal-card{width:min(680px,100%);max-height:min(92vh,900px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 22px 70px #0004}
+.modal-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.modal-heading h3{margin:0;font-size:17px}
+.modal-close{width:36px;height:36px;flex:0 0 36px;padding:0;border-radius:50%;background:#f1f5f2;color:var(--green);font-size:25px;line-height:1}
+#productEditor{margin:0!important;background:#fff!important;border:0;box-shadow:none;padding:0}
+#productEditor .modal-heading{position:sticky;top:-18px;z-index:2;padding:4px 0 12px;background:#fff}
+@media(max-width:560px){.modal-overlay{align-items:flex-start;padding:10px}.modal-card{max-height:calc(100dvh - 20px);padding:14px;border-radius:13px}.modal-heading h3{font-size:16px}}
+
 @media(max-width:560px){main{padding:12px 10px 35px}.panel{padding:13px;border-radius:13px}.grid{grid-template-columns:1fr 1fr}.brand{font-size:19px}.actions button{flex:1}.total{font-size:22px}}
 </style>
 </head>
@@ -77,8 +86,8 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 </section>
 <section id="tab-produtos" class="hidden">
 <div class="panel"><div class="row" style="align-items:center;justify-content:space-between;gap:10px"><h2>Cadastro de produtos</h2><button id="newProductBtn">+ Novo produto</button></div><p class="muted">Cadastre produtos mesmo que ainda não tenham sido incluídos em uma compra.</p><div class="grid"><div class="field wide"><label>Buscar produto ou código</label><input id="productSearch" placeholder="Digite nome ou código de barras"></div></div><div id="productsList" style="margin-top:10px"></div>
-<div id="productEditor" class="panel hidden" style="margin-top:14px;background:#f8fbf8">
-<h3 id="productEditorTitle">Cadastrar produto</h3>
+<div id="productEditorOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="productEditorTitle"><div id="productEditor" class="modal-card hidden">
+<div class="modal-heading"><h3 id="productEditorTitle">Cadastrar produto</h3><button type="button" class="modal-close" id="closeProductEditorBtn" aria-label="Fechar">×</button></div>
 <div class="grid">
 <div class="field wide"><label>Nome do produto</label><input id="editProductName" placeholder="Nome do produto"></div>
 <div class="field"><label>Marca</label><input id="editProductBrand" list="supermarketBrandOptions" placeholder="Marca"><datalist id="supermarketBrandOptions"></datalist></div>
@@ -90,7 +99,7 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 </div>
 <div class="actions" style="margin-top:10px"><button id="saveProductBtn">Cadastrar produto</button><button class="secondary" id="cancelProductEditBtn">Cancelar</button></div>
 <div id="productEditorMsg" class="muted" style="margin-top:8px"></div>
-</div>
+</div></div>
 </div>
 </section>
 <section id="tab-historico" class="hidden">
@@ -98,12 +107,15 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 <div class="panel"><h2>Comparação de preços</h2><p class="muted">Veja o menor e o maior preço registrado para cada produto nas suas compras finalizadas.</p><div id="priceCompare"></div></div>
 </section>
 <section id="tab-cadastros" class="hidden">
- <div class="panel"><h2>Cadastros auxiliares</h2><p class="muted">Padronize marcas e categorias para utilizar no cadastro dos produtos.</p>
-  <div class="grid">
-   <div class="field"><label>Nova categoria</label><input id="newSupermarketCategory" placeholder="Ex.: Mercearia"></div>
-   <div class="field" style="align-self:end"><button id="addSupermarketCategoryBtn" type="button">Adicionar categoria</button></div>
-   <div class="field"><label>Nova marca</label><input id="newSupermarketBrand" placeholder="Ex.: Nestlé"></div>
-   <div class="field" style="align-self:end"><button id="addSupermarketBrandBtn" type="button">Adicionar marca</button></div>
+ <div class="panel"><h2>Cadastros auxiliares</h2><p class="muted">Cadastre marcas e categorias em janelas próprias, sem sair da tela.</p>
+  <div class="actions"><button id="openCategoryModalBtn" type="button">+ Nova categoria</button><button id="openBrandModalBtn" type="button" class="secondary">+ Nova marca</button></div>
+ </div>
+ <div id="masterEditorOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="masterEditorTitle">
+  <div class="modal-card">
+   <div class="modal-heading"><h3 id="masterEditorTitle">Novo cadastro</h3><button type="button" class="modal-close" id="closeMasterEditorBtn" aria-label="Fechar">×</button></div>
+   <div class="field"><label id="masterEditorLabel" for="masterEditorInput">Nome</label><input id="masterEditorInput" placeholder="Digite o nome"></div>
+   <div class="actions" style="margin-top:14px"><button id="saveMasterEditorBtn" type="button">Salvar cadastro</button><button id="cancelMasterEditorBtn" type="button" class="secondary">Cancelar</button></div>
+   <div id="masterEditorMsg" class="muted" style="margin-top:8px"></div>
   </div>
  </div>
  <div class="grid">
@@ -293,15 +305,34 @@ window.deleteSupermarketMaster=async(table,id)=>{
  if(r.error){alert(r.error.message);return}
  await loadSupermarketMasters();
 };
-async function addSupermarketMaster(table,inputId){
- const name=$(inputId).value.trim();
- if(!name){alert('Informe um nome.');return}
- const r=await db.from(table).insert({user_id:user.id,name});
- if(r.error){alert(r.error.code==='23505'?'Este cadastro já existe.':r.error.message);return}
- $(inputId).value='';await loadSupermarketMasters();
+let activeMasterTable='supermarket_categories';
+function openMasterEditor(table){
+ activeMasterTable=table;
+ const category=table==='supermarket_categories';
+ $('masterEditorTitle').textContent=category?'Nova categoria':'Nova marca';
+ $('masterEditorLabel').textContent=category?'Nome da categoria':'Nome da marca';
+ $('masterEditorInput').value='';
+ $('masterEditorMsg').textContent='';
+ $('masterEditorOverlay').classList.remove('hidden');
+ $('masterEditorInput').focus();
 }
-$('addSupermarketCategoryBtn').onclick=()=>addSupermarketMaster('supermarket_categories','newSupermarketCategory');
-$('addSupermarketBrandBtn').onclick=()=>addSupermarketMaster('supermarket_brands','newSupermarketBrand');
+function closeMasterEditor(){$('masterEditorOverlay').classList.add('hidden')}
+$('openCategoryModalBtn').onclick=()=>openMasterEditor('supermarket_categories');
+$('openBrandModalBtn').onclick=()=>openMasterEditor('supermarket_brands');
+$('closeMasterEditorBtn').onclick=closeMasterEditor;
+$('cancelMasterEditorBtn').onclick=closeMasterEditor;
+$('saveMasterEditorBtn').onclick=async()=>{
+ const name=$('masterEditorInput').value.trim();
+ if(!name){$('masterEditorMsg').textContent='Informe um nome.';return}
+ $('saveMasterEditorBtn').disabled=true;
+ $('masterEditorMsg').textContent='Salvando cadastro...';
+ try{
+  const r=await db.from(activeMasterTable).insert({user_id:user.id,name});
+  if(r.error){$('masterEditorMsg').textContent=r.error.code==='23505'?'Este cadastro já existe.':r.error.message;return}
+  closeMasterEditor();
+  await loadSupermarketMasters();
+ }finally{$('saveMasterEditorBtn').disabled=false}
+};
 let editingProductId=null;
 async function loadProducts(){
  const term=$('productSearch').value.trim();let q=db.from('products').select('*').eq('user_id',user.id).order('name').limit(100);
@@ -315,8 +346,7 @@ window.newProduct=()=>{
  $('productEditorTitle').textContent='Cadastrar produto';
  $('saveProductBtn').textContent='Cadastrar produto';
  $('productEditorMsg').textContent='Preencha os dados do produto. O código de barras e a foto são opcionais.';
- $('productEditor').classList.remove('hidden');
- $('productEditor').scrollIntoView({behavior:'smooth',block:'center'});
+ $('productEditorOverlay').classList.remove('hidden');
 };
 $('newProductBtn').onclick=window.newProduct;
 window.editProduct=id=>{
@@ -339,8 +369,9 @@ window.deleteProduct=async id=>{
  if(editingProductId===id)closeProductEditor();
  await loadProducts();
 };
-function closeProductEditor(){editingProductId=null;$('productEditor').classList.add('hidden')}
+function closeProductEditor(){editingProductId=null;$('productEditorOverlay').classList.add('hidden')}
 $('cancelProductEditBtn').onclick=closeProductEditor;
+$('closeProductEditorBtn').onclick=closeProductEditor;
 function normalizeProductText(value){
  return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 }
