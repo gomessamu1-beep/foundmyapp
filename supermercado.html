@@ -8,6 +8,7 @@
 :root{--green:#244328;--green2:#356044;--ink:#262117;--muted:#6B6355;--bg:#ECE8DD;--line:#D8D0BC;--white:#FAF8F2;--red:#8C3B2E}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial;color:var(--ink)}
 header{background:var(--green);color:#fff;padding:18px max(16px,calc((100% - 980px)/2));position:sticky;top:0;z-index:5;box-shadow:0 3px 12px #0002}
+.back-home{display:inline-flex;align-items:center;gap:7px;margin-top:12px;padding:9px 13px;border-radius:9px;background:#fff;color:var(--green);font-size:13px;font-weight:800;text-decoration:none;box-shadow:0 1px 4px #0002}.back-home:active{transform:translateY(1px)}
 .brand{font-size:21px;font-weight:800;letter-spacing:-.5px}.sub{font-size:12px;opacity:.8;margin-top:2px}
 main{max-width:1180px;margin:auto;padding:18px 14px 48px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 2px 8px #0f172a08}
 h2{font-size:17px;margin:0 0 12px}h3{font-size:14px;margin:0 0 8px}.muted{color:var(--muted);font-size:13px}
@@ -36,7 +37,7 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 </style>
 </head>
 <body>
-<header><div class="brand">🛒 Meu Supermercado</div><div class="sub">Módulo integrado à plataforma FoundMyApp</div></header>
+<header><div class="brand">🛒 Meu Supermercado</div><div class="sub">Módulo integrado à plataforma FoundMyApp</div><a class="back-home" href="./index.html" aria-label="Voltar ao FoundMyApp">← Voltar ao FoundMyApp</a></header>
 <main>
 <section id="authPanel" class="panel">
 <h2>Acesse sua conta</h2><p class="muted">Crie uma conta ou entre para sincronizar suas compras na nuvem.</p>
