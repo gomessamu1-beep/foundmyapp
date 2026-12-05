@@ -6773,9 +6773,11 @@
                       const zebrarLinha=contabBalanceteZebrado&&indiceLinhaBalancete%2===1;
                       const fundoLinha=destacarLinha?"rgba(220,38,38,.13)":zebrarLinha?"#f1f5f9":conta.tipo==="SINTETICA"?"var(--surface-2)":"transparent";
                       indiceLinhaBalancete++;
-                      const estiloCelula={backgroundColor:fundoLinha,color:destacarLinha?"#b91c1c":undefined};
+                      const nivelPersonalizado=nivelConta(conta)+1;
+                      const coresNivel=contabBalanceteCores[nivelPersonalizado]||{};
+                      const estiloCelula={backgroundColor:coresNivel.fundo||fundoLinha,color:destacarLinha?"#b91c1c":(coresNivel.fonte||undefined)};
                       linhas.push(h("tr",{key:conta.id,style:{fontWeight:contabBalanceteDestacarSinteticas&&conta.tipo==="SINTETICA"?700:400}},[
-                        h("td",{style:estiloCelula},conta.codigo),h("td",{title:conta.descricao,style:{...estiloCelula,paddingLeft:(nivelConta(conta)*8+8)+"px",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}},conta.tipo==="ANALITICA"?h("button",{type:"button",title:conta.descricao,onClick:()=>{setContabRelatorioTipo("razao");setContabRazaoContaId(String(conta.id));setContabRazaoBusca("");},style:{display:"block",maxWidth:"100%",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",textAlign:"left",border:0,background:"transparent",padding:0,color:destacarLinha?"#b91c1c":"var(--primary)",textDecoration:"none",cursor:"pointer",font: "inherit",fontWeight:400}},conta.descricao):conta.descricao),
+                        h("td",{style:estiloCelula},conta.codigo),h("td",{title:conta.descricao,style:{...estiloCelula,paddingLeft:(nivelConta(conta)*8+8)+"px",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}},conta.tipo==="ANALITICA"?h("button",{type:"button",title:conta.descricao,onClick:()=>{setContabRelatorioTipo("razao");setContabRazaoContaId(String(conta.id));setContabRazaoBusca("");},style:{display:"block",maxWidth:"100%",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",textAlign:"left",border:0,background:"transparent",padding:0,color:destacarLinha?"#b91c1c":(coresNivel.fonte||"var(--primary)"),textDecoration:"none",cursor:"pointer",font: "inherit",fontWeight:400}},conta.descricao):conta.descricao),
                         h("td",{className:"right num",style:estiloCelula},formatBRL(saldoInicial)),
                         h("td",{className:"right num",style:estiloCelula},formatBRL(debito)),
                         h("td",{className:"right num",style:estiloCelula},formatBRL(credito)),
