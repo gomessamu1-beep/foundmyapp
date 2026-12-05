@@ -142,8 +142,9 @@ function activateTab(tab,save=true){
  document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));
  allowed.forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==tab));
  if(save&&user?.id){try{localStorage.setItem('meuSupermercado:lastTab:'+user.id,tab)}catch(e){}}
- if(tab==='produtos')loadProducts();
  if(tab==='historico')loadHistory();
+ if(tab==='cadastros'){$('tab-produtos').classList.remove('hidden');loadProducts();loadSupermarketMasters();}
+ else $('tab-produtos').classList.add('hidden');
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>activateTab(b.dataset.tab));
 let foundProduct=null;
