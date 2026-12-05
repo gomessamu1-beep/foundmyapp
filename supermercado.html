@@ -299,8 +299,8 @@ async function loadSupermarketMasters(){
  ]);
  if(cats.error||brands.error){const err=cats.error||brands.error;['supermarketCategoriesList','supermarketBrandsList'].forEach(id=>{if($(id))$(id).textContent=err.message});return}
  const categoryRows=cats.data||[],brandRows=brands.data||[];
- $('supermarketCategoriesList').innerHTML=categoryRows.length?categoryRows.map(x=>'<div class="row"><span>'+safe(x.name)+'</span><button class="danger" style="padding:5px 9px" onclick="deleteSupermarketMaster(\'supermarket_categories\',\''+x.id+'\')">Excluir</button></div>').join(''):'<p class="muted">Nenhuma categoria cadastrada.</p>';
- $('supermarketBrandsList').innerHTML=brandRows.length?brandRows.map(x=>'<div class="row"><span>'+safe(x.name)+'</span><button class="danger" style="padding:5px 9px" onclick="deleteSupermarketMaster(\'supermarket_brands\',\''+x.id+'\')">Excluir</button></div>').join(''):'<p class="muted">Nenhuma marca cadastrada.</p>';
+ $('supermarketCategoriesList').innerHTML=categoryRows.length?categoryRows.map(x=>'<div class="row"><span style="flex:1;min-width:0">'+safe(x.name)+'</span><div class="actions" style="flex-wrap:nowrap"><button class="secondary" style="padding:5px 9px" onclick="editSupermarketMaster(\'supermarket_categories\',\''+x.id+'\',\''+safe(x.name).replace(/\\\\/g,'\\\\\\\\').replace(/'/g,"\\\\'")+'\')">Editar</button><button class="danger" style="padding:5px 9px" onclick="deleteSupermarketMaster(\'supermarket_categories\',\''+x.id+'\')">Excluir</button></div></div>').join(''):'<p class="muted">Nenhuma categoria cadastrada.</p>';
+ $('supermarketBrandsList').innerHTML=brandRows.length?brandRows.map(x=>'<div class="row"><span style="flex:1;min-width:0">'+safe(x.name)+'</span><div class="actions" style="flex-wrap:nowrap"><button class="secondary" style="padding:5px 9px" onclick="editSupermarketMaster(\'supermarket_brands\',\''+x.id+'\',\''+safe(x.name).replace(/\\\\/g,'\\\\\\\\').replace(/'/g,"\\\\'")+'\')">Editar</button><button class="danger" style="padding:5px 9px" onclick="deleteSupermarketMaster(\'supermarket_brands\',\''+x.id+'\')">Excluir</button></div></div>').join(''):'<p class="muted">Nenhuma marca cadastrada.</p>';
  $('supermarketCategoryOptions').innerHTML=categoryRows.map(x=>'<option value="'+safe(x.name)+'"></option>').join('');
  $('supermarketBrandOptions').innerHTML=brandRows.map(x=>'<option value="'+safe(x.name)+'"></option>').join('');
 }
@@ -310,7 +310,7 @@ window.deleteSupermarketMaster=async(table,id)=>{
  if(r.error){alert(r.error.message);return}
  await loadSupermarketMasters();
 };
-let activeMasterTable='supermarket_categories';
+let activeMasterTable='supermarket_categories';\nlet editingMasterId=null;
 function openMasterEditor(table){
  activeMasterTable=table;
  const category=table==='supermarket_categories';
@@ -321,7 +321,20 @@ function openMasterEditor(table){
  $('masterEditorOverlay').classList.remove('hidden');
  $('masterEditorInput').focus();
 }
-function closeMasterEditor(){$('masterEditorOverlay').classList.add('hidden')}
+window.editSupermarketMaster=(table,id,name)=>{
+ activeMasterTable=table;
+ editingMasterId=id;
+ const category=table==='supermarket_categories';
+ $('masterEditorTitle').textContent=category?'Editar categoria':'Editar marca';
+ $('masterEditorLabel').textContent=category?'Nome da categoria':'Nome da marca';
+ $('masterEditorInput').value=name||'';
+ $('masterEditorMsg').textContent='';
+ $('saveMasterEditorBtn').textContent='Salvar alterações';
+ $('masterEditorOverlay').classList.remove('hidden');
+ $('masterEditorInput').focus();
+};
+function closeMasterEditor(){editingMasterId=null;$('saveMasterEditorBtn').textContent='Salvar cadastro';$('masterEditorOverlay').classList.add('hidden')}
+
 $('openCategoryModalBtn').onclick=()=>openMasterEditor('supermarket_categories');
 $('openBrandModalBtn').onclick=()=>openMasterEditor('supermarket_brands');
 $('closeMasterEditorBtn').onclick=closeMasterEditor;
@@ -332,8 +345,16 @@ $('saveMasterEditorBtn').onclick=async()=>{
  $('saveMasterEditorBtn').disabled=true;
  $('masterEditorMsg').textContent='Salvando cadastro...';
  try{
-  const r=await db.from(activeMasterTable).insert({user_id:user.id,name});
+  const wasEditing=!!editingMasterId;
+  let r;
+  if(wasEditing){
+   r=await db.from(activeMasterTable).update({name}).eq('id',editingMasterId).eq('user_id',user.id);
+  }else{
+   r=await db.from(activeMasterTable).insert({user_id:user.id,name});
+  }
   if(r.error){$('masterEditorMsg').textContent=r.error.code==='23505'?'Este cadastro já existe.':r.error.message;return}
+  editingMasterId=null;
+  $('saveMasterEditorBtn').textContent='Salvar cadastro';
   closeMasterEditor();
   await loadSupermarketMasters();
  }finally{$('saveMasterEditorBtn').disabled=false}
