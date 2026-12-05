@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#123b2a"><title>FoundMyApp · Meu Supermercado</title>
-<link rel="manifest" href="manifest.json">
+<link rel="manifest" href="./manifest.webmanifest">
 <style>
 :root{--green:#244328;--green2:#356044;--ink:#262117;--muted:#6B6355;--bg:#ECE8DD;--line:#D8D0BC;--white:#FAF8F2;--red:#8C3B2E}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial;color:var(--ink)}
@@ -119,6 +119,11 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 <script>
 const SUPABASE_URL='https://odvntvvcgdoerewytvum.supabase.co';
 const SUPABASE_KEY='sb_publishable_IssO3agsbMYN_V243zTbTg_Flm5TFZF';
+if(!window.supabase?.createClient){
+ const authMessage=document.getElementById('authMsg');
+ if(authMessage)authMessage.textContent='Não foi possível carregar o serviço de conexão. Atualize a página; se persistir, verifique a conexão com a internet.';
+ throw new Error('Biblioteca de conexão não carregada.');
+}
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let user=null, currentList=null, items=[], products=[], purchases=[];
 const $=id=>document.getElementById(id);
@@ -129,7 +134,10 @@ async function runAuth(mode){
  const email=$('email').value.trim(),password=$('password').value;
  if(!email||password.length<6){msg('authMsg','Informe um e-mail válido e senha com pelo menos 6 caracteres.',true);return}
  msg('authMsg','Aguarde...');
- const result=mode==='signup'?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});
+ let result;
+ try{
+  result=mode==='signup'?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});
+ }catch(error){msg('authMsg','Falha de conexão: '+(error?.message||'tente novamente.'),true);return}
  if(result.error){msg('authMsg',result.error.message,true);return}
  if(mode==='signup'&&!result.data.session){msg('authMsg','Conta criada! Confirme seu e-mail e depois entre.');return}
  await boot();
@@ -199,12 +207,17 @@ async function lookupBarcode(){
 $('lookupBarcodeBtn').onclick=lookupBarcode;
 $('itemBarcode').addEventListener('change',()=>{if($('itemBarcode').value.trim())lookupBarcode()});
 async function boot(){
- const {data:{user:u}}=await db.auth.getUser();user=u;
+ const {data,error}=await db.auth.getUser();
+ if(error)throw error;
+ user=data?.user||null;
  if(!user)return;
- $('authPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');$('userEmail').textContent=user.email;
+ $('authPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');$('userEmail').textContent=user.email||'';
  await loadCurrentList();
- let lastTab='lista';
- try{lastTab=localStorage.getItem('meuSupermercado:lastTab:'+user.id)||'lista'}catch(e){}
+ const requestedTab=new URLSearchParams(location.search).get('tab');
+ let lastTab=['lista','historico','cadastros','conta'].includes(requestedTab)?requestedTab:'lista';
+ if(!requestedTab){
+  try{lastTab=localStorage.getItem('meuSupermercado:lastTab:'+user.id)||'lista'}catch(e){}
+ }
  activateTab(lastTab,false);
 }
 async function loadCurrentList(){
@@ -530,7 +543,22 @@ $('scanBtn').onclick=async()=>{
   const scan=async()=>{if(!stream)return;try{const codes=await detector.detect(video);if(codes.length){$('itemBarcode').value=codes[0].rawValue;box.classList.add('hidden');stream.getTracks().forEach(t=>t.stop());stream=null;await lookupBarcode();$('itemName').focus();return}}catch(e){}requestAnimationFrame(scan)};scan();
  }catch(e){box.textContent='Não foi possível acessar a câmera. Verifique a permissão do navegador e use HTTPS.'}
 };
-db.auth.onAuthStateChange((_event,session)=>{if(session&&!user)boot();if(!session&&user){user=null;location.reload()}});
-(async()=>{const {data:{session}}=await db.auth.getSession();if(session)await boot()})();
+function showStartupError(error){
+ const message='Não foi possível abrir o Supermercado: '+(error?.message||'falha ao iniciar a sessão.');
+ const target=$('authMsg');
+ if(target){target.textContent=message;target.className='muted error'}
+ console.error('[Meu Supermercado] Falha na inicialização:',error);
+}
+db.auth.onAuthStateChange((_event,session)=>{
+ if(session&&!user)boot().catch(showStartupError);
+ if(!session&&user){user=null;location.reload()}
+});
+(async()=>{
+ try{
+  const {data,error}=await db.auth.getSession();
+  if(error)throw error;
+  if(data?.session)await boot();
+ }catch(error){showStartupError(error)}
+})();
 </script>
 </body></html>
