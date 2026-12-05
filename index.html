@@ -192,7 +192,6 @@
       const [faturaViewTab, setFaturaViewTab] = useState(() => { const saved = sessionStorage.getItem("fatura-viewtab-v1"); return saved === "pluggy" ? "lancamentos" : (saved || "lancamentos"); });
       const [contabTab, setContabTab] = useState(() => sessionStorage.getItem("fatura-contabtab-v1") || "plano");
       const [contabPlano, setContabPlano] = useState([]);
-      const [contabNaturezasSaldo, setContabNaturezasSaldo] = useState(() => { const padrao={ATIVO:"DEVEDORA",PASSIVO:"CREDORA",RECEITA:"CREDORA",DESPESA:"DEVEDORA"}; try { return {...padrao,...(JSON.parse(localStorage.getItem("foundmyapp-contab-naturezas-saldo")||"null")||{})}; } catch(e) { return padrao; } });
       const [contabLancamentos, setContabLancamentos] = useState([]);
       const [contabLancamentosAnteriores, setContabLancamentosAnteriores] = useState([]);
       const [contabLoading, setContabLoading] = useState(false);
@@ -6394,7 +6393,6 @@
             h('div', { className: 'sub-nav', style: { marginBottom: 16 } },
               screen === "cadastros-contabilidade" ? h(React.Fragment,null,
                 h('button', { className: contabTab === "plano" ? "active" : "", onClick: () => setContabTab("plano") }, "Plano de Contas"),
-                h('button',{className:contabTab==="naturezas"?"active":"",onClick:()=>setContabTab("naturezas")},"Natureza das Contas"),
                 h('button',{className:contabTab==="assinaturas"?"active":"",onClick:()=>{setContabTab("assinaturas");carregarAssinaturasContabeis();}},"Assinaturas"),
                 h('button',{className:contabTab==="parametros"?"active":"",onClick:()=>{setContabTab("parametros");setParamTipo("PAGAMENTO");}},"Parâmetros Contábeis")
               ) : h(React.Fragment,null,
@@ -6411,21 +6409,6 @@
               h("h4",{style:{marginTop:20}},"Contabilista"),
               h("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:10}},[["contadorNome","Nome completo"],["contadorCpf","CPF"],["contadorCrc","Registro CRC"]].map(([k,l])=>h("div",{className:"field",key:k},h("label",null,l),h("input",{value:contabAssinaturas[k]||"",onChange:e=>setContabAssinaturas(p=>({...p,[k]:e.target.value})),placeholder:l})))),
               h("div",{style:{display:"flex",justifyContent:"flex-end",marginTop:16}},h("button",{type:"button",className:"primary",onClick:salvarAssinaturasContabeis},"Salvar cadastro de assinaturas"))
-            ]),
-            contabTab === "naturezas" && h("div",{className:"form-card",style:{padding:16,border:"1px solid var(--line)"}},[
-              h("h3",{style:{marginTop:0}},"Natureza das Contas"),
-              h("p",{style:{fontSize:13,color:"var(--ink-soft)",lineHeight:1.5}},"Defina o lado normal de cada grupo. As contas são agrupadas conforme a natureza cadastrada no Plano de Contas. O Balancete identificará como invertido o saldo no lado oposto ao configurado."),
-              ...[{key:"ATIVO",label:"Ativo",def:"DEVEDORA"},{key:"PASSIVO",label:"Passivo",def:"CREDORA"},{key:"RECEITA",label:"Receita",def:"CREDORA"},{key:"DESPESA",label:"Despesa",def:"DEVEDORA"}].map(g=>{
-                const contas=(contabPlano||[]).filter(c=>c.tipo==="ANALITICA"&&String(c.natureza||"").toUpperCase()===g.key).sort((a,b)=>String(a.codigo||"").localeCompare(String(b.codigo||""),"pt-BR",{numeric:true}));
-                return h("div",{key:g.key,style:{border:"1px solid var(--line)",borderRadius:9,padding:12,marginBottom:10}},
-                  h("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}},h("strong",null,g.label),
-                    h("label",{style:{display:"flex",alignItems:"center",gap:8,fontSize:13,fontWeight:700}},"Natureza normal",
-                      h("select",{value:contabNaturezasSaldo[g.key]||g.def,onChange:e=>setContabNaturezasSaldo(prev=>({...prev,[g.key]:e.target.value}))},h("option",{value:"DEVEDORA"},"Devedora"),h("option",{value:"CREDORA"},"Credora")))),
-                  h("div",{style:{fontSize:12,color:"var(--ink-soft)",marginTop:8}},contas.length+" contas analíticas vinculadas"),
-                  h("div",{style:{fontSize:12,color:"var(--ink-soft)",marginTop:4}},contas.map(c=>c.codigo+" - "+c.descricao).join(" • ")||"Nenhuma conta cadastrada nesta natureza")
-                );
-              }),
-              h("div",{style:{display:"flex",justifyContent:"flex-end",marginTop:12}},h("button",{type:"button",className:"primary",onClick:()=>{localStorage.setItem("foundmyapp-contab-naturezas-saldo",JSON.stringify(contabNaturezasSaldo));alert("Naturezas das contas salvas.");}},"Salvar configuração"))
             ]),
             contabErro && contabTab !== "parametros" && h('div', { className: 'warning-box', style: { marginBottom: 12 } }, contabErro),
             contabLoading && h('div', { style: { padding: 12, color: 'var(--ink-soft)' } }, "Carregando dados contábeis..."),
@@ -6775,9 +6758,11 @@
                         else if(natureza==="DESPESA"||natureza==="CUSTO")resumo.despesas+=saldoFinal;
                       }
                       const naturezaConta=String(conta.natureza||"").trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\\s+/g,"_");
-                      const grupoNatureza=["ATIVO","PASSIVO","RECEITA","DESPESA"].find(g=>naturezaConta===g||naturezaConta.startsWith(g+"_"));
-                      const ladoNormal=grupoNatureza?(contabNaturezasSaldo[grupoNatureza]||(["ATIVO","DESPESA"].includes(grupoNatureza)?"DEVEDORA":"CREDORA")):"";
-                      const saldoInvertido=!!grupoNatureza&&(ladoNormal==="DEVEDORA"?saldoFinal<0:saldoFinal>0);
+                      const naturezaAtivo=naturezaConta==="ATIVO"||naturezaConta.startsWith("ATIVO_");
+                      const naturezaPassivo=naturezaConta==="PASSIVO"||naturezaConta.startsWith("PASSIVO_");
+                      // Ativo tem natureza devedora: saldo credor (negativo) é invertido.
+                      // Passivo tem natureza credora: saldo devedor (positivo) é invertido.
+                      const saldoInvertido=(naturezaAtivo&&saldoFinal<0)||(naturezaPassivo&&saldoFinal>0);
                       const destacarLinha=contabBalanceteDestacarInvertidas&&saldoInvertido;
                       const zebrarLinha=contabBalanceteZebrado&&indiceLinhaBalancete%2===1;
                       const fundoLinha=destacarLinha?"rgba(220,38,38,.13)":zebrarLinha?"#f1f5f9":conta.tipo==="SINTETICA"?"var(--surface-2)":"transparent";
