@@ -340,6 +340,22 @@ $('openCategoryModalBtn').onclick=()=>openMasterEditor('supermarket_categories')
 $('openBrandModalBtn').onclick=()=>openMasterEditor('supermarket_brands');
 $('closeMasterEditorBtn').onclick=closeMasterEditor;
 $('cancelMasterEditorBtn').onclick=closeMasterEditor;
+// Atalho Enter para gravar os cadastros do Supermercado.
+function bindEnterToSave(inputIds,saveButtonId){
+ inputIds.forEach(id=>{
+  const field=$(id);
+  if(!field)return;
+  field.addEventListener('keydown',event=>{
+   if(event.key!=='Enter'||event.isComposing||event.repeat)return;
+   event.preventDefault();
+   const saveButton=$(saveButtonId);
+   if(saveButton&&!saveButton.disabled)saveButton.click();
+  });
+ });
+}
+bindEnterToSave(['masterEditorInput'],'saveMasterEditorBtn');
+bindEnterToSave(['editProductName','editProductBrand','editProductCategory','editProductBarcode','editProductImage'],'saveProductBtn');
+
 $('saveMasterEditorBtn').onclick=async()=>{
  const name=$('masterEditorInput').value.trim();
  if(!name){$('masterEditorMsg').textContent='Informe um nome.';return}
