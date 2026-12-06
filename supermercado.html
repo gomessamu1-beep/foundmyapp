@@ -128,6 +128,7 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 <div class="field"><label>Marca *</label><div class="master-picker" data-picker="brand"><input id="editProductBrand" autocomplete="off" placeholder="Digite para buscar a marca"><button type="button" class="secondary picker-search" id="openBrandPickerBtn" aria-label="Consultar marcas cadastradas" title="Consultar marcas cadastradas">🔍</button><div class="picker-results hidden" id="brandPickerResults"></div></div></div>
 <div class="field"><label>Categoria *</label><div class="master-picker" data-picker="category"><input id="editProductCategory" autocomplete="off" placeholder="Digite para buscar a categoria"><button type="button" class="secondary picker-search" id="openCategoryPickerBtn" aria-label="Consultar categorias cadastradas" title="Consultar categorias cadastradas">🔍</button><div class="picker-results hidden" id="categoryPickerResults"></div></div></div>
 <div class="field wide"><label>Código de barras</label><input id="editProductBarcode" inputmode="numeric" placeholder="Código de barras"></div>
+<div class="field wide"><div class="actions"><button type="button" class="secondary" id="retryCosmosLookupBtn">🔎 Consultar Cosmos novamente</button></div><div id="cosmosLookupStatus" class="lookup-status muted" aria-live="polite">Ao informar um EAN válido, consultaremos o catálogo público do Bluesoft Cosmos automaticamente.</div></div>
 <div class="field wide"><button type="button" class="secondary" id="readShelfLabelBtn">📷 Ler etiqueta do supermercado</button><div id="labelScanner" class="hidden"><video id="labelVideo" autoplay playsinline muted></video><div class="scan-actions"><button type="button" id="captureLabelBtn">Capturar e preencher</button><button type="button" class="secondary" id="closeLabelScannerBtn">Fechar câmera</button></div><div id="labelScanStatus" class="muted">Aponte a câmera para a etiqueta e toque em Capturar e preencher.</div></div></div>
 <div class="field wide"><label>Link da foto (URL)</label><input id="editProductImage" placeholder="https://..."></div>
 <div class="field wide"><label>Pré-visualização da foto</label><div class="product-photo-wrap hidden" id="productPhotoWrap"><button type="button" class="product-photo-preview" id="productPhotoPreviewBtn" title="Clique para ampliar"><img id="productPhotoPreview" alt="Foto do produto"><span>🔍 Clique na foto para ampliar</span></button><button type="button" class="product-photo-clear" id="clearProductPhotoBtn" aria-label="Remover foto" title="Remover foto">×</button></div><div id="productPhotoEmpty" class="muted">A foto vinculada aparecerá aqui.</div></div>
@@ -457,6 +458,78 @@ function openProductImageZoom(){
  $('productImageZoom').src=src;$('productImageZoomOverlay').classList.remove('hidden');
 }
 $('editProductImage').addEventListener('input',()=>updateProductPhotoPreview($('editProductImage').value));
+
+let cosmosLookupTimer=null, lastCosmosLookupCode='', cosmosLookupSequence=0;
+function validGtin(code){
+ const value=String(code||'').replace(/\\D/g,'');
+ if(!/^(8|12|13|14)$/.test(String(value.length)))return false;
+ const digits=value.split('').map(Number), check=digits.pop();
+ let sum=0, weight=3;
+ for(let i=digits.length-1;i>=0;i--){sum+=digits[i]*weight;weight=weight===3?1:3}
+ return (10-(sum%10))%10===check;
+}
+function resetCosmosLookup(){
+ clearTimeout(cosmosLookupTimer);lastCosmosLookupCode='';cosmosLookupSequence++;
+ $('cosmosLookupStatus').textContent='Aguardando um EAN válido para consultar o Cosmos.';
+ $('cosmosLookupStatus').className='lookup-status muted';
+}
+async function lookupCosmosProduct(force=false){
+ const barcode=$('editProductBarcode').value.replace(/\\D/g,'');
+ if(!validGtin(barcode)){
+  if(force){$('cosmosLookupStatus').textContent='Informe um EAN/GTIN válido para consultar.';$('cosmosLookupStatus').className='lookup-status';}
+  return;
+ }
+ if(!force&&barcode===lastCosmosLookupCode)return;
+ lastCosmosLookupCode=barcode;
+ const sequence=++cosmosLookupSequence, status=$('cosmosLookupStatus'),button=$('retryCosmosLookupBtn');
+ button.disabled=true;status.textContent='Consultando o catálogo público do Bluesoft Cosmos...';status.className='lookup-status muted';
+ try{
+  const {data,error}=await db.functions.invoke('cosmos-public-lookup',{body:{gtin:barcode}});
+  if(sequence!==cosmosLookupSequence)return;
+  if(error)throw error;
+  if(data?.error)throw new Error(data.error);
+  if(!data?.found){
+   status.textContent=data?.message||'Produto não localizado no catálogo público do Cosmos. Você pode preencher o cadastro manualmente.';
+   status.className='lookup-status muted';return;
+  }
+  if(data.name&&!$('editProductName').value.trim())$('editProductName').value=upperText(data.name);
+  if(data.brand){
+   const match=supermarketBrandRows.find(row=>normalizeProductText(row.name)===normalizeProductText(data.brand));
+   if(match)$('editProductBrand').value=upperText(match.name);
+  }
+  if(data.category){
+   const match=supermarketCategoryRows.find(row=>normalizeProductText(row.name)===normalizeProductText(data.category));
+   if(match)$('editProductCategory').value=upperText(match.name);
+  }
+  if(data.imageUrl&&!$('editProductImage').value.trim()){
+   $('editProductImage').value=data.imageUrl;updateProductPhotoPreview(data.imageUrl);
+  }
+  const extras=[];
+  if(data.ncm)extras.push('NCM: '+data.ncm);
+  if(data.brand&&!$('editProductBrand').value)extras.push('Marca sugerida: '+data.brand+' (não cadastrada)');
+  if(data.category&&!$('editProductCategory').value)extras.push('Categoria sugerida: '+data.category+' (não cadastrada)');
+  status.textContent='Produto encontrado no Cosmos. Confira os dados antes de salvar.'+(extras.length?' '+extras.join(' · '):'');
+  status.className='lookup-status success';
+ }catch(error){
+  if(sequence!==cosmosLookupSequence)return;
+  let detail=error?.message||String(error);
+  try{const response=error?.context;if(response&&typeof response.clone==='function'){const body=await response.clone().json();if(body?.message)detail=body.message;else if(body?.error)detail=body.error}}catch(e){}
+  status.textContent='Não foi possível consultar o Cosmos agora: '+detail+'. Você pode continuar o cadastro manualmente.';
+  status.className='lookup-status';
+ }finally{
+  if(sequence===cosmosLookupSequence)button.disabled=false;
+ }
+}
+function scheduleCosmosLookup(){
+ clearTimeout(cosmosLookupTimer);
+ const code=$('editProductBarcode').value.replace(/\\D/g,'');
+ if(!validGtin(code)){if(code.length===8||code.length===12||code.length===13||code.length===14)resetCosmosLookup();return}
+ cosmosLookupTimer=setTimeout(()=>lookupCosmosProduct(false),450);
+}
+$('editProductBarcode').addEventListener('input',scheduleCosmosLookup);
+$('editProductBarcode').addEventListener('change',scheduleCosmosLookup);
+$('retryCosmosLookupBtn').onclick=()=>lookupCosmosProduct(true);
+
 $('productPhotoPreviewBtn').onclick=openProductImageZoom;
 $('clearProductPhotoBtn').onclick=clearProductPhoto;
 $('closeImageSearchResultsBtn').onclick=closeImageSearchResults;
