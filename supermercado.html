@@ -125,7 +125,7 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 <div class="modal-heading"><h3 id="productEditorTitle">Cadastrar produto</h3><button type="button" class="modal-close" id="closeProductEditorBtn" aria-label="Fechar">×</button></div>
 <div class="grid">
 <div class="field wide"><label>Código de barras / EAN *</label><input id="editProductBarcode" inputmode="numeric" autocomplete="off" placeholder="Digite ou escaneie primeiro o EAN"></div>
-<div class="field wide"><div class="actions"><button type="button" class="secondary" id="retryCosmosLookupBtn">🔎 Consultar bases novamente</button></div><div id="cosmosLookupStatus" class="lookup-status muted" aria-live="polite">Informe o EAN para consultar primeiro a Open Food Facts e, se não encontrar, o Bluesoft Cosmos.</div></div>
+<div class="field wide"><div class="actions"><button type="button" class="secondary" id="retryCosmosLookupBtn">🔎 Consultar</button></div><div id="cosmosLookupStatus" class="lookup-status muted" aria-live="polite">Digite ou escaneie o EAN e clique em Consultar.</div></div>
 <div class="field wide"><label>Nome do produto</label><input id="editProductName" placeholder="Nome do produto"></div>
 <div class="field"><label>Marca *</label><div class="master-picker" data-picker="brand"><input id="editProductBrand" autocomplete="off" placeholder="Digite para buscar a marca"><button type="button" class="secondary picker-search" id="openBrandPickerBtn" aria-label="Consultar marcas cadastradas" title="Consultar marcas cadastradas">🔍</button><div class="picker-results hidden" id="brandPickerResults"></div></div></div>
 <div class="field"><label>Categoria *</label><div class="master-picker" data-picker="category"><input id="editProductCategory" autocomplete="off" placeholder="Digite para buscar a categoria"><button type="button" class="secondary picker-search" id="openCategoryPickerBtn" aria-label="Consultar categorias cadastradas" title="Consultar categorias cadastradas">🔍</button><div class="picker-results hidden" id="categoryPickerResults"></div></div></div>
@@ -471,7 +471,7 @@ function validGtin(code){
 }
 function resetCosmosLookup(){
  clearTimeout(cosmosLookupTimer);lastCosmosLookupCode='';cosmosLookupSequence++;$('retryCosmosLookupBtn').disabled=false;
- $('cosmosLookupStatus').textContent='Aguardando um EAN válido para consultar as bases de produtos.';
+ $('cosmosLookupStatus').textContent='Digite ou escaneie o EAN e clique em Consultar.';
  $('cosmosLookupStatus').className='lookup-status muted';
 }
 function applyCatalogProduct(data){
@@ -553,14 +553,6 @@ async function lookupCosmosProduct(force=false){
   if(sequence===cosmosLookupSequence)button.disabled=false;
  }
 }
-function scheduleCosmosLookup(){
- clearTimeout(cosmosLookupTimer);cosmosLookupSequence++;
- const code=$('editProductBarcode').value.replace(/\D/g,'');
- if(!validGtin(code)){resetCosmosLookup();return}
- cosmosLookupTimer=setTimeout(()=>lookupCosmosProduct(false),450);
-}
-$('editProductBarcode').addEventListener('input',scheduleCosmosLookup);
-$('editProductBarcode').addEventListener('change',scheduleCosmosLookup);
 $('retryCosmosLookupBtn').onclick=()=>lookupCosmosProduct(true);
 
 $('productPhotoPreviewBtn').onclick=openProductImageZoom;
