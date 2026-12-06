@@ -38,7 +38,13 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 #productEditor{width:min(920px,calc(100vw - 40px));max-height:calc(100dvh - 24px)}
 #productEditor .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
 #productEditor .field{min-width:0}
+.product-photo-wrap{position:relative;width:100%}
 .product-photo-preview{display:flex;align-items:center;gap:12px;width:100%;padding:10px;background:#f8fbf8;border:1px solid var(--line);border-radius:12px;color:var(--green);text-align:left}
+.product-photo-clear,.image-search-close{width:30px;height:30px;min-width:30px;padding:0;border-radius:50%;background:#8c3b2e;color:#fff;font-size:22px;line-height:1;display:grid;place-items:center}
+.product-photo-clear{position:absolute;right:7px;top:7px;z-index:2}
+.image-search-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.image-search-close{flex:0 0 30px}
+
 .product-photo-preview img{width:112px;height:112px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:9px}
 .product-photo-preview span{font-size:13px}
 .product-image-zoom-card{position:relative;width:min(900px,calc(100vw - 32px));height:min(88dvh,850px);background:#fff;border-radius:16px;padding:52px 18px 18px;display:flex;align-items:center;justify-content:center}
@@ -125,7 +131,7 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 <div class="field wide"><button type="button" class="secondary" id="readShelfLabelBtn">📷 Ler etiqueta do supermercado</button><div id="labelScanner" class="hidden"><video id="labelVideo" autoplay playsinline muted></video><div class="scan-actions"><button type="button" id="captureLabelBtn">Capturar e preencher</button><button type="button" class="secondary" id="closeLabelScannerBtn">Fechar câmera</button></div><div id="labelScanStatus" class="muted">Aponte a câmera para a etiqueta e toque em Capturar e preencher.</div></div></div>
 <div class="field wide"><label>Link da foto (URL)</label><input id="editProductImage" placeholder="https://..."></div>
 <div class="field wide"><label>Pré-visualização da foto</label><button type="button" class="product-photo-preview hidden" id="productPhotoPreviewBtn" title="Clique para ampliar"><img id="productPhotoPreview" alt="Foto do produto"><span>🔍 Clique na foto para ampliar</span></button><div id="productPhotoEmpty" class="muted">A foto vinculada aparecerá aqui.</div></div>
-<div class="field wide"><button type="button" class="secondary" id="searchProductImagesBtn">Buscar fotos na Open Food Facts</button><div id="imageSearchStatus" class="lookup-status muted"></div><div id="imageSearchResults" class="image-results"></div></div>
+<div class="field wide"><button type="button" class="secondary" id="searchProductImagesBtn">Buscar fotos na Open Food Facts</button><div class="image-search-heading"><div id="imageSearchStatus" class="lookup-status muted"></div><button type="button" class="image-search-close hidden" id="closeImageSearchResultsBtn" aria-label="Fechar resultados" title="Fechar resultados">×</button></div><div id="imageSearchResults" class="image-results"></div></div>
 </div>
 <div class="actions" style="margin-top:10px"><button id="saveProductBtn">Cadastrar produto</button><button class="secondary" id="cancelProductEditBtn">Cancelar</button></div>
 <div id="productEditorMsg" class="muted" style="margin-top:8px"></div>
@@ -424,8 +430,21 @@ $('openCategoryPickerBtn').onclick=()=>renderMasterPicker('category','',true);
 document.addEventListener('click',event=>{
  if(!event.target.closest('.master-picker'))hideMasterPickers();
 });
+function clearProductPhoto(){
+ $('editProductImage').value='';
+ updateProductPhotoPreview('');
+ searchedProductImages=[];
+ $('imageSearchResults').innerHTML='';
+ $('imageSearchStatus').textContent='Foto removida. Você pode buscar outra ou informar um link.';
+ $('closeImageSearchResultsBtn').classList.add('hidden');
+}
+function closeImageSearchResults(){
+ $('imageSearchResults').innerHTML='';
+ $('imageSearchStatus').textContent='';
+ $('closeImageSearchResultsBtn').classList.add('hidden');
+}
 function updateProductPhotoPreview(url){
- const preview=$('productPhotoPreviewBtn'),img=$('productPhotoPreview'),empty=$('productPhotoEmpty');
+ const preview=$('productPhotoWrap'),img=$('productPhotoPreview'),empty=$('productPhotoEmpty');
  const value=String(url||'').trim();
  if(!value){preview.classList.add('hidden');empty.classList.remove('hidden');img.removeAttribute('src');return}
  img.src=value;preview.classList.remove('hidden');empty.classList.add('hidden');
@@ -439,6 +458,8 @@ function openProductImageZoom(){
 }
 $('editProductImage').addEventListener('input',()=>updateProductPhotoPreview($('editProductImage').value));
 $('productPhotoPreviewBtn').onclick=openProductImageZoom;
+$('clearProductPhotoBtn').onclick=clearProductPhoto;
+$('closeImageSearchResultsBtn').onclick=closeImageSearchResults;
 $('closeProductImageZoomBtn').onclick=()=>$('productImageZoomOverlay').classList.add('hidden');
 let editingProductId=null;
 async function loadProducts(){
@@ -567,9 +588,11 @@ async function searchProductImages(){
   searchedProductImages=(data?.results||[]).filter(x=>x.imageUrl&&/^https?:\/\//i.test(x.imageUrl));
   if(!searchedProductImages.length){
    status.textContent='Nenhum produto com foto foi encontrado na Open Food Facts. Tente outro nome ou código de barras.';
+   $('closeImageSearchResultsBtn').classList.remove('hidden');
    return;
   }
   status.textContent=searchedProductImages.length+' resultado(s) encontrado(s) na Open Food Facts. Escolha a foto correta.';
+  $('closeImageSearchResultsBtn').classList.remove('hidden');
   results.innerHTML=searchedProductImages.map((item,i)=>'<div class="image-result"><img loading="lazy" src="'+safe(item.thumbnail||item.imageUrl)+'" alt="'+safe(item.title)+'"><div class="itemmeta">'+safe(item.title)+'</div><button type="button" data-image-choice="'+i+'">Usar esta foto</button></div>').join('');
   results.querySelectorAll('[data-image-choice]').forEach(btn=>btn.addEventListener('click',()=>{
    const item=searchedProductImages[Number(btn.dataset.imageChoice)];
