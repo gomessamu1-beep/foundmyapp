@@ -35,7 +35,7 @@ button.secondary{background:#e8f1eb;color:var(--green)}button.danger{background:
 footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 .modal-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(15,23,42,.58);backdrop-filter:blur(3px);overflow:hidden}
 .modal-card{width:min(980px,calc(100vw - 32px));max-height:calc(100dvh - 24px);overflow-y:auto;overflow-x:hidden;background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 22px 70px #0004}
-#productEditor{width:min(980px,calc(100vw - 32px));max-height:calc(100dvh - 24px)}
+#productEditor{width:min(920px,calc(100vw - 40px));max-height:calc(100dvh - 24px)}
 #productEditor .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
 #productEditor .field{min-width:0}
 .master-picker{position:relative;display:flex;gap:6px;align-items:stretch}
@@ -51,9 +51,9 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 .modal-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 .modal-heading h3{margin:0;font-size:17px}
 .modal-close{width:36px;height:36px;flex:0 0 36px;padding:0;border-radius:50%;background:#f1f5f2;color:var(--green);font-size:25px;line-height:1}
-#productEditor{margin:0!important;background:#fff!important;border:0;box-shadow:none;padding:0}
+#productEditor{margin:0!important;background:#fff!important;border:0;box-shadow:none;padding:24px 28px 26px!important}
 #productEditor .modal-heading{position:sticky;top:-18px;z-index:2;padding:4px 0 12px;background:#fff}
-@media(max-width:560px){.modal-overlay{align-items:flex-start;padding:8px}.modal-card,#productEditor{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:14px;border-radius:13px}#productEditor .grid{grid-template-columns:minmax(0,1fr)}#productEditor .field.wide{grid-column:1}#productEditor .actions{bottom:-14px}.modal-heading h3{font-size:16px}}
+@media(max-width:560px){.modal-overlay{align-items:flex-start;padding:8px}.modal-card,#productEditor{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:14px;border-radius:13px}#productEditor{padding:16px!important}#productEditor .grid{grid-template-columns:minmax(0,1fr)}#productEditor .field.wide{grid-column:1}#productEditor .actions{bottom:-14px}.modal-heading h3{font-size:16px}}
 
 @media(max-width:560px){main{padding:12px 10px 35px}.panel{padding:13px;border-radius:13px}.grid{grid-template-columns:1fr 1fr}.brand{font-size:19px}.actions button{flex:1}.total{font-size:22px}}
 
