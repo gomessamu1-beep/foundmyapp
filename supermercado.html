@@ -519,7 +519,7 @@ async function lookupCosmosProduct(force=false){
    if(name||brand||category||imageUrl){
     offFound=true;applyCatalogProduct({name,brand,category,imageUrl});
     status.textContent='Produto encontrado na Open Food Facts. Confira os dados antes de salvar.';
-    status.className='lookup-status success';
+    status.className='lookup-status success';button.disabled=false;
     return;
    }
   }
