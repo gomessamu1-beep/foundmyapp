@@ -156,6 +156,11 @@ if(backToModulesBtn)backToModulesBtn.addEventListener('click',event=>{
 let user=null, currentList=null, items=[], products=[], purchases=[];
 const $=id=>document.getElementById(id);
 const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const upperText=value=>String(value??'').toLocaleUpperCase('pt-BR');
+['listName','storeName','itemName','editProductName','editProductBrand','editProductCategory','masterEditorInput'].forEach(id=>{
+ const field=document.getElementById(id);
+ if(field)field.addEventListener('input',()=>{const start=field.selectionStart,end=field.selectionEnd;field.value=upperText(field.value);try{field.setSelectionRange(start,end)}catch(e){}});
+});
 const msg=(id,text,error=false)=>{const el=$(id);el.textContent=text;el.className=error?'muted error':'muted success';};
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function activateTab(tab,save=true){
@@ -257,37 +262,37 @@ function renderItems(){
 window.toggleItem=async(id,checked)=>{const r=await db.from('shopping_list_items').update({checked}).eq('id',id).eq('user_id',user.id);if(r.error)alert(r.error.message);await loadItems()};
 window.removeItem=async id=>{if(!confirm('Remover este item da lista?'))return;const r=await db.from('shopping_list_items').delete().eq('id',id).eq('user_id',user.id);if(r.error)alert(r.error.message);await loadItems()};
 $('addItemBtn').onclick=async()=>{
- const name=$('itemName').value.trim(),quantity=Number($('itemQty').value||1),unit_price=Number($('itemPrice').value||0),barcode=$('itemBarcode').value.trim();
+ const name=upperText($('itemName').value).trim(),quantity=Number($('itemQty').value||1),unit_price=Number($('itemPrice').value||0),barcode=$('itemBarcode').value.trim();
  if(!name||quantity<=0||unit_price<0){alert('Informe produto, quantidade e preço válidos.');return}
  let product_id=null, existingProduct=null;
  if(barcode){
   const existing=await db.from('products').select('*').eq('user_id',user.id).eq('barcode',barcode).maybeSingle();
   if(existing.error){alert(existing.error.message);return}
   existingProduct=existing.data;
-  const productData={user_id:user.id,barcode,name,brand:foundProduct?.barcode===barcode?(foundProduct.brand||existingProduct?.brand||null):(existingProduct?.brand||null),category:foundProduct?.barcode===barcode?(foundProduct.category||existingProduct?.category||null):(existingProduct?.category||null),image_url:foundProduct?.barcode===barcode?(foundProduct.image_url||existingProduct?.image_url||null):(existingProduct?.image_url||null)};
+  const productData={user_id:user.id,barcode,name,brand:upperText(foundProduct?.barcode===barcode?(foundProduct.brand||existingProduct?.brand||''):(existingProduct?.brand||''))||null,category:upperText(foundProduct?.barcode===barcode?(foundProduct.category||existingProduct?.category||''):(existingProduct?.category||''))||null,image_url:foundProduct?.barcode===barcode?(foundProduct.image_url||existingProduct?.image_url||null):(existingProduct?.image_url||null)};
   const saved=await db.from('products').upsert(productData,{onConflict:'user_id,barcode'}).select('id').maybeSingle();
   if(saved.error){alert('Não foi possível salvar o cadastro do produto: '+saved.error.message);return}
   product_id=saved.data?.id||existingProduct?.id||null;
  }
- const r=await db.from('shopping_list_items').insert({user_id:user.id,list_id:currentList.id,product_id,barcode:barcode||null,name,quantity,unit_price});
+ const r=await db.from('shopping_list_items').insert({user_id:user.id,list_id:currentList.id,product_id,barcode:barcode||null,name:upperText(name),quantity,unit_price});
  if(r.error){alert(r.error.message);return}
  foundProduct=null;showProductPreview(null);$('lookupStatus').textContent='';
  ['itemName','itemPrice','itemBarcode'].forEach(id=>$(id).value='');$('itemQty').value='1';await loadItems();
 };
 $('newListBtn').onclick=async()=>{
  if(items.length&&!confirm('Criar uma nova lista? A lista atual continuará salva como aberta.'))return;
- const name=$('listName').value.trim()||'Minha compra',store_name=$('storeName').value.trim();
+ const name=upperText($('listName').value).trim()||'MINHA COMPRA',store_name=upperText($('storeName').value).trim();
  await db.from('shopping_lists').update({name,store_name}).eq('id',currentList.id).eq('user_id',user.id);
  const r=await db.from('shopping_lists').insert({user_id:user.id,name:'Nova compra',status:'open'}).select().single();if(r.error){alert(r.error.message);return}currentList=r.data;await loadCurrentList();
 };
-$('listName').onchange=async()=>{if(currentList)await db.from('shopping_lists').update({name:$('listName').value}).eq('id',currentList.id).eq('user_id',user.id)};
-$('storeName').onchange=async()=>{if(currentList)await db.from('shopping_lists').update({store_name:$('storeName').value}).eq('id',currentList.id).eq('user_id',user.id)};
+$('listName').onchange=async()=>{if(currentList)await db.from('shopping_lists').update({name:upperText($('listName').value).trim()}).eq('id',currentList.id).eq('user_id',user.id)};
+$('storeName').onchange=async()=>{if(currentList)await db.from('shopping_lists').update({store_name:upperText($('storeName').value).trim()}).eq('id',currentList.id).eq('user_id',user.id)};
 $('finishBtn').onclick=async()=>{
  if(!items.length){alert('Adicione itens antes de finalizar.');return}
- const store_name=$('storeName').value.trim(),total=items.reduce((s,i)=>s+Number(i.quantity)*Number(i.unit_price),0);
+ const store_name=upperText($('storeName').value).trim(),total=items.reduce((s,i)=>s+Number(i.quantity)*Number(i.unit_price),0);
  if(!confirm('Finalizar compra de '+money(total)+'?'))return;
  const p=await db.from('purchases').insert({user_id:user.id,list_id:currentList.id,store_name:store_name||null,total}).select().single();if(p.error){alert(p.error.message);return}
- const rows=items.map(i=>({user_id:user.id,purchase_id:p.data.id,product_id:i.product_id,barcode:i.barcode,name:i.name,quantity:i.quantity,unit_price:i.unit_price,subtotal:Number(i.quantity)*Number(i.unit_price)}));
+ const rows=items.map(i=>({user_id:user.id,purchase_id:p.data.id,product_id:i.product_id,barcode:i.barcode,name:upperText(i.name),quantity:i.quantity,unit_price:i.unit_price,subtotal:Number(i.quantity)*Number(i.unit_price)}));
  const ins=await db.from('purchase_items').insert(rows);if(ins.error){alert(ins.error.message);return}
  await db.from('shopping_lists').update({status:'completed',completed_at:new Date().toISOString(),store_name}).eq('id',currentList.id).eq('user_id',user.id);
  alert('Compra salva no histórico!');currentList=null;await loadCurrentList();await loadHistory();
@@ -357,7 +362,7 @@ bindEnterToSave(['masterEditorInput'],'saveMasterEditorBtn');
 bindEnterToSave(['editProductName','editProductBrand','editProductCategory','editProductBarcode','editProductImage'],'saveProductBtn');
 
 $('saveMasterEditorBtn').onclick=async()=>{
- const name=$('masterEditorInput').value.trim();
+ const name=upperText($('masterEditorInput').value).trim();
  if(!name){$('masterEditorMsg').textContent='Informe um nome.';return}
  $('saveMasterEditorBtn').disabled=true;
  $('masterEditorMsg').textContent='Salvando cadastro...';
@@ -418,11 +423,11 @@ function normalizeProductText(value){
  return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 }
 $('saveProductBtn').onclick=async()=>{
- const name=$('editProductName').value.trim(),barcode=$('editProductBarcode').value.trim().replace(/\D/g,'')||null;
- const brand=$('editProductBrand').value.trim()||null;
+ const name=upperText($('editProductName').value).trim(),barcode=$('editProductBarcode').value.trim().replace(/\D/g,'')||null;
+ const brand=upperText($('editProductBrand').value).trim()||null;
  if(!name){$('productEditorMsg').textContent='Informe o nome do produto.';return}
  const sourceImageUrl=$('editProductImage').value.trim()||null;
- const data={user_id:user.id,name,barcode,brand,category:$('editProductCategory').value.trim()||null,image_url:null,image_source_url:sourceImageUrl};
+ const data={user_id:user.id,name,barcode,brand,category:upperText($('editProductCategory').value).trim()||null,image_url:null,image_source_url:sourceImageUrl};
  $('saveProductBtn').disabled=true;
  $('productEditorMsg').textContent='Verificando se o produto já está cadastrado...';
  try{
