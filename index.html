@@ -6844,7 +6844,7 @@
                 h('div',{style:{fontSize:12,color:'var(--ink-soft)',marginBottom:10}},pluggyItemId.length+' instituição(ões) conectada(s)'),
                 pluggyItemId.length ? h('div',{className:'list-vertical'},pluggyItemId.map((id,i)=>{
                   const item=(pluggyItem||[]).find(x=>String(x.id||x.itemId)===String(id)) || {};
-                  const nomeInstituicao=item.connector?.name||item.connectorName||item.name||('Instituição '+(i+1));
+                  const nomeInstituicao=(typeof item.connector==='string'?item.connector:item.connector?.name)||item.connectorName||item.name||('Instituição '+(i+1));
                   return h('div',{key:id,className:'list-item',style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'}},h('div',{className:'list-item-main',style:{minWidth:0,flex:1}},
                     h('strong',null,nomeInstituicao),
                     h('div',{style:{fontSize:11,color:'var(--ink-soft)'}},'Identificador: '+id)
