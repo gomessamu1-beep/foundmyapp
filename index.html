@@ -5474,8 +5474,10 @@
           .main-content { padding: 16px; }
           .launch-page-header .brand { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; width:100%; }
           .pagar-header-actions { flex:1 1 600px; }
-          .contas-pagar-table { width:100%; min-width:0; table-layout:fixed; }
-          .contas-pagar-table th, .contas-pagar-table td { padding:6px 4px; font-size:11px; }
+          .contas-pagar-table { width:100%; min-width:1180px; table-layout:auto; }
+          .contas-pagar-table th, .contas-pagar-table td { padding:6px 8px; font-size:11px; }
+          .contas-pagar-table th:nth-child(2), .contas-pagar-table td:nth-child(2) { min-width:118px; width:118px; white-space:nowrap; }
+          .contas-pagar-table th:nth-child(3), .contas-pagar-table td:nth-child(3) { min-width:108px; width:108px; white-space:nowrap; }
           .contas-pagar-table th:nth-child(1), .contas-pagar-table td:nth-child(1) { width:28px; }
           .contas-pagar-table th:nth-child(2), .contas-pagar-table td:nth-child(2),
           .contas-pagar-table th:nth-child(3), .contas-pagar-table td:nth-child(3) { width:76px; white-space:nowrap; }
