@@ -469,7 +469,7 @@ function validGtin(code){
  return (10-(sum%10))%10===check;
 }
 function resetCosmosLookup(){
- clearTimeout(cosmosLookupTimer);lastCosmosLookupCode='';cosmosLookupSequence++;
+ clearTimeout(cosmosLookupTimer);lastCosmosLookupCode='';cosmosLookupSequence++;$('retryCosmosLookupBtn').disabled=false;
  $('cosmosLookupStatus').textContent='Aguardando um EAN válido para consultar o Cosmos.';
  $('cosmosLookupStatus').className='lookup-status muted';
 }
@@ -521,7 +521,7 @@ async function lookupCosmosProduct(force=false){
  }
 }
 function scheduleCosmosLookup(){
- clearTimeout(cosmosLookupTimer);
+ clearTimeout(cosmosLookupTimer);cosmosLookupSequence++;
  const code=$('editProductBarcode').value.replace(/\\D/g,'');
  if(!validGtin(code)){if(code.length===8||code.length===12||code.length===13||code.length===14)resetCosmosLookup();return}
  cosmosLookupTimer=setTimeout(()=>lookupCosmosProduct(false),450);
