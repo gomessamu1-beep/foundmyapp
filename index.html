@@ -6827,7 +6827,11 @@
                 h('div',null,h('strong',{style:{fontSize:16,display:'block'}},'Integração Pluggy'),h('span',{style:{fontSize:12,color:'var(--ink-soft)'}},'Centralize aqui os vínculos entre suas contas e as contas retornadas pela Pluggy.'))
               ),
               h('div',{className:'form-card',style:{padding:14,marginBottom:14}},
-                h('strong',{style:{display:'block',marginBottom:8}},'Instituições conectadas'),
+                h('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,flexWrap:'wrap',marginBottom:8}},
+                  h('strong',{style:{display:'block'}},'Instituições conectadas'),
+                  h('button',{type:'button',className:'action-btn primary',onClick:conectarBancoPluggy,disabled:pluggyConnecting,style:{display:'inline-flex',alignItems:'center',gap:7}},h(Plus,{size:15}),pluggyConnecting?'Conectando...':'Incluir instituição')
+                ),
+                pluggyError && h('div',{className:'notice error',style:{marginBottom:10}},pluggyError),
                 h('div',{style:{fontSize:12,color:'var(--ink-soft)',marginBottom:10}},pluggyItemId.length+' instituição(ões) conectada(s)'),
                 pluggyItemId.length ? h('div',{className:'list-vertical'},pluggyItemId.map((id,i)=>{
                   const item=(pluggyItem||[]).find(x=>String(x.id||x.itemId)===String(id)) || {};
