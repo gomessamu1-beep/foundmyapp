@@ -128,7 +128,7 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 <div class="field"><label>Marca *</label><div class="master-picker" data-picker="brand"><input id="editProductBrand" autocomplete="off" placeholder="Digite para buscar a marca"><button type="button" class="secondary picker-search" id="openBrandPickerBtn" aria-label="Consultar marcas cadastradas" title="Consultar marcas cadastradas">🔍</button><div class="picker-results hidden" id="brandPickerResults"></div></div></div>
 <div class="field"><label>Categoria *</label><div class="master-picker" data-picker="category"><input id="editProductCategory" autocomplete="off" placeholder="Digite para buscar a categoria"><button type="button" class="secondary picker-search" id="openCategoryPickerBtn" aria-label="Consultar categorias cadastradas" title="Consultar categorias cadastradas">🔍</button><div class="picker-results hidden" id="categoryPickerResults"></div></div></div>
 <div class="field wide"><label>Código de barras</label><input id="editProductBarcode" inputmode="numeric" placeholder="Código de barras"></div>
-<div class="field wide"><div class="actions"><button type="button" class="secondary" id="retryCosmosLookupBtn">🔎 Consultar Cosmos novamente</button></div><div id="cosmosLookupStatus" class="lookup-status muted" aria-live="polite">Ao informar um EAN válido, consultaremos o catálogo público do Bluesoft Cosmos automaticamente.</div></div>
+<div class="field wide"><div class="actions"><button type="button" class="secondary" id="retryCosmosLookupBtn">🔎 Consultar bases novamente</button></div><div id="cosmosLookupStatus" class="lookup-status muted" aria-live="polite">Ao informar um EAN válido, consultaremos primeiro a Open Food Facts e, se não encontrar, o Bluesoft Cosmos.</div></div>
 <div class="field wide"><button type="button" class="secondary" id="readShelfLabelBtn">📷 Ler etiqueta do supermercado</button><div id="labelScanner" class="hidden"><video id="labelVideo" autoplay playsinline muted></video><div class="scan-actions"><button type="button" id="captureLabelBtn">Capturar e preencher</button><button type="button" class="secondary" id="closeLabelScannerBtn">Fechar câmera</button></div><div id="labelScanStatus" class="muted">Aponte a câmera para a etiqueta e toque em Capturar e preencher.</div></div></div>
 <div class="field wide"><label>Link da foto (URL)</label><input id="editProductImage" placeholder="https://..."></div>
 <div class="field wide"><label>Pré-visualização da foto</label><div class="product-photo-wrap hidden" id="productPhotoWrap"><button type="button" class="product-photo-preview" id="productPhotoPreviewBtn" title="Clique para ampliar"><img id="productPhotoPreview" alt="Foto do produto"><span>🔍 Clique na foto para ampliar</span></button><button type="button" class="product-photo-clear" id="clearProductPhotoBtn" aria-label="Remover foto" title="Remover foto">×</button></div><div id="productPhotoEmpty" class="muted">A foto vinculada aparecerá aqui.</div></div>
@@ -461,7 +461,7 @@ $('editProductImage').addEventListener('input',()=>updateProductPhotoPreview($('
 
 let cosmosLookupTimer=null, lastCosmosLookupCode='', cosmosLookupSequence=0;
 function validGtin(code){
- const value=String(code||'').replace(/\\D/g,'');
+ const value=String(code||'').replace(/\D/g,'');
  if(!/^(8|12|13|14)$/.test(String(value.length)))return false;
  const digits=value.split('').map(Number), check=digits.pop();
  let sum=0, weight=3;
@@ -470,11 +470,25 @@ function validGtin(code){
 }
 function resetCosmosLookup(){
  clearTimeout(cosmosLookupTimer);lastCosmosLookupCode='';cosmosLookupSequence++;$('retryCosmosLookupBtn').disabled=false;
- $('cosmosLookupStatus').textContent='Aguardando um EAN válido para consultar o Cosmos.';
+ $('cosmosLookupStatus').textContent='Aguardando um EAN válido para consultar as bases de produtos.';
  $('cosmosLookupStatus').className='lookup-status muted';
 }
+function applyCatalogProduct(data){
+ if(data.name&&!$('editProductName').value.trim())$('editProductName').value=upperText(data.name);
+ if(data.brand&&!$('editProductBrand').value.trim()){
+  const match=supermarketBrandRows.find(row=>normalizeProductText(row.name)===normalizeProductText(data.brand));
+  if(match)$('editProductBrand').value=upperText(match.name);
+ }
+ if(data.category&&!$('editProductCategory').value.trim()){
+  const match=supermarketCategoryRows.find(row=>normalizeProductText(row.name)===normalizeProductText(data.category));
+  if(match)$('editProductCategory').value=upperText(match.name);
+ }
+ if(data.imageUrl&&!$('editProductImage').value.trim()){
+  $('editProductImage').value=data.imageUrl;updateProductPhotoPreview(data.imageUrl);
+ }
+}
 async function lookupCosmosProduct(force=false){
- const barcode=$('editProductBarcode').value.replace(/\\D/g,'');
+ const barcode=$('editProductBarcode').value.replace(/\D/g,'');
  if(!validGtin(barcode)){
   if(force){$('cosmosLookupStatus').textContent='Informe um EAN/GTIN válido para consultar.';$('cosmosLookupStatus').className='lookup-status';}
   return;
@@ -482,39 +496,57 @@ async function lookupCosmosProduct(force=false){
  if(!force&&barcode===lastCosmosLookupCode)return;
  lastCosmosLookupCode=barcode;
  const sequence=++cosmosLookupSequence, status=$('cosmosLookupStatus'),button=$('retryCosmosLookupBtn');
- button.disabled=true;status.textContent='Consultando o catálogo público do Bluesoft Cosmos...';status.className='lookup-status muted';
+ button.disabled=true;status.textContent='Consultando primeiro a Open Food Facts...';status.className='lookup-status muted';
+ let offFound=false, offError='', cosmosError='';
+ try{
+  const fields='code,product_name,product_name_pt,product_name_en,generic_name,generic_name_pt,brands,categories,image_front_url,image_front_small_url,image_url,selected_images,images,quantity';
+  const response=await fetch('https://world.openfoodfacts.org/api/v3/product/'+encodeURIComponent(barcode)+'?fields='+fields,{headers:{Accept:'application/json'}});
+  if(!response.ok)throw new Error('Open Food Facts respondeu HTTP '+response.status);
+  const result=await response.json(),p=result?.product;
+  if(result?.status===1&&p){
+   const front=p.images?.front||{};
+   const imageCandidates=[
+    p.image_front_url,p.image_front_small_url,p.image_url,
+    p.selected_images?.front?.display?.pt,p.selected_images?.front?.display?.en,p.selected_images?.front?.display?.xx,
+    p.selected_images?.front?.small?.pt,p.selected_images?.front?.small?.en,p.selected_images?.front?.small?.xx,
+    p.selected_images?.front?.thumb?.pt,p.selected_images?.front?.thumb?.en,p.selected_images?.front?.thumb?.xx,
+    front.pt?.url,front.en?.url,front.xx?.url,front.url
+   ];
+   const name=p.product_name_pt||p.product_name||p.product_name_en||p.generic_name_pt||p.generic_name||'';
+   const brand=(p.brands||'').split(',')[0].trim();
+   const category=(p.categories||'').split(',')[0].trim();
+   const imageUrl=imageCandidates.find(v=>typeof v==='string'&&/^https?:\/\//i.test(v))||null;
+   if(name||brand||category||imageUrl){
+    offFound=true;applyCatalogProduct({name,brand,category,imageUrl});
+    status.textContent='Produto encontrado na Open Food Facts. Confira os dados antes de salvar.';
+    status.className='lookup-status success';
+    return;
+   }
+  }
+ }catch(error){offError=error?.message||String(error)}
+ if(sequence!==cosmosLookupSequence)return;
+ status.textContent=offError?'Open Food Facts indisponível. Tentando o Bluesoft Cosmos...':'EAN não localizado na Open Food Facts. Tentando o Bluesoft Cosmos...';
  try{
   const {data,error}=await db.functions.invoke('cosmos-public-lookup',{body:{gtin:barcode}});
   if(sequence!==cosmosLookupSequence)return;
   if(error)throw error;
   if(data?.error)throw new Error(data.error);
-  if(!data?.found){
-   status.textContent=data?.message||'Produto não localizado no catálogo público do Cosmos. Você pode preencher o cadastro manualmente.';
-   status.className='lookup-status muted';return;
+  if(data?.found){
+   applyCatalogProduct({name:data.name,brand:data.brand,category:data.category,imageUrl:data.imageUrl});
+   const extras=[];
+   if(data.ncm)extras.push('NCM: '+data.ncm);
+   if(data.brand&&!$('editProductBrand').value)extras.push('Marca sugerida: '+data.brand+' (não cadastrada)');
+   if(data.category&&!$('editProductCategory').value)extras.push('Categoria sugerida: '+data.category+' (não cadastrada)');
+   status.textContent='Produto encontrado no Bluesoft Cosmos. Confira os dados antes de salvar.'+(extras.length?' '+extras.join(' · '):'');
+   status.className='lookup-status success';
+  }else{
+   status.textContent='Produto não localizado na Open Food Facts nem no Bluesoft Cosmos. Você pode preencher o cadastro manualmente.';
+   status.className='lookup-status muted';
   }
-  if(data.name&&!$('editProductName').value.trim())$('editProductName').value=upperText(data.name);
-  if(data.brand){
-   const match=supermarketBrandRows.find(row=>normalizeProductText(row.name)===normalizeProductText(data.brand));
-   if(match)$('editProductBrand').value=upperText(match.name);
-  }
-  if(data.category){
-   const match=supermarketCategoryRows.find(row=>normalizeProductText(row.name)===normalizeProductText(data.category));
-   if(match)$('editProductCategory').value=upperText(match.name);
-  }
-  if(data.imageUrl&&!$('editProductImage').value.trim()){
-   $('editProductImage').value=data.imageUrl;updateProductPhotoPreview(data.imageUrl);
-  }
-  const extras=[];
-  if(data.ncm)extras.push('NCM: '+data.ncm);
-  if(data.brand&&!$('editProductBrand').value)extras.push('Marca sugerida: '+data.brand+' (não cadastrada)');
-  if(data.category&&!$('editProductCategory').value)extras.push('Categoria sugerida: '+data.category+' (não cadastrada)');
-  status.textContent='Produto encontrado no Cosmos. Confira os dados antes de salvar.'+(extras.length?' '+extras.join(' · '):'');
-  status.className='lookup-status success';
  }catch(error){
   if(sequence!==cosmosLookupSequence)return;
-  let detail=error?.message||String(error);
-  try{const response=error?.context;if(response&&typeof response.clone==='function'){const body=await response.clone().json();if(body?.message)detail=body.message;else if(body?.error)detail=body.error}}catch(e){}
-  status.textContent='Não foi possível consultar o Cosmos agora: '+detail+'. Você pode continuar o cadastro manualmente.';
+  cosmosError=error?.message||String(error);
+  status.textContent='Não foi possível concluir as consultas. '+(offError?'Open Food Facts: '+offError+'. ':'')+'Cosmos: '+cosmosError+'. Você pode continuar o cadastro manualmente.';
   status.className='lookup-status';
  }finally{
   if(sequence===cosmosLookupSequence)button.disabled=false;
@@ -522,7 +554,7 @@ async function lookupCosmosProduct(force=false){
 }
 function scheduleCosmosLookup(){
  clearTimeout(cosmosLookupTimer);cosmosLookupSequence++;
- const code=$('editProductBarcode').value.replace(/\\D/g,'');
+ const code=$('editProductBarcode').value.replace(/\D/g,'');
  if(!validGtin(code)){resetCosmosLookup();return}
  cosmosLookupTimer=setTimeout(()=>lookupCosmosProduct(false),450);
 }
