@@ -4917,7 +4917,7 @@
         setBatchBaixaModal({ open: false, bancoId: "", dataBaixa: currentDate(), tipoMovimentacaoId: "" });
       }
 
-      async function removerLancamentoContabilBaixaPagar(tituloId) {
+      async async function removerLancamentoContabilBaixaPagar(tituloId) {
         // A exclusão é localizada pelo ID do título, sem depender do objeto estar carregado no estado do React.
         const idTitulo = String(tituloId || "");
         if (!idTitulo) throw new Error("Não foi possível identificar o título do Contas a Pagar para excluir a baixa contábil.");
