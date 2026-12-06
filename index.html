@@ -6844,9 +6844,13 @@
                 h('div',{style:{fontSize:12,color:'var(--ink-soft)',marginBottom:10}},pluggyItemId.length+' instituição(ões) conectada(s)'),
                 pluggyItemId.length ? h('div',{className:'list-vertical'},pluggyItemId.map((id,i)=>{
                   const item=(pluggyItem||[]).find(x=>String(x.id||x.itemId)===String(id)) || {};
-                  const nomeInstituicao=(typeof item.connector==='string'?item.connector:item.connector?.name)||item.connectorName||item.name||('Instituição '+(i+1));
+                  const contasDoVinculo=(pluggyAccounts||[]).filter(a=>String(a.itemId||a.item_id||'')===String(id));
+                  const bancos=[...new Set(contasDoVinculo.map(a=>a.institutionName).filter(Boolean))];
+                  const nomeInstituicao=bancos.length?bancos.join(', '):(contasDoVinculo.length?'Banco não identificado':'Instituição sem contas retornadas');
+                  const resumoContas=contasDoVinculo.map(a=>(a.name||'Conta')+(a.number?' • '+a.number:'')).join(' | ');
                   return h('div',{key:id,className:'list-item',style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'}},h('div',{className:'list-item-main',style:{minWidth:0,flex:1}},
                     h('strong',null,nomeInstituicao),
+                    resumoContas?h('div',{style:{fontSize:12,color:'var(--ink-soft)',marginTop:3}},resumoContas):null,
                     h('div',{style:{fontSize:11,color:'var(--ink-soft)'}},'Identificador: '+id)
                   ),h('button',{type:'button',className:'action-btn danger',onClick:()=>excluirInstituicaoPluggy(id,nomeInstituicao)},h(Trash2,{size:14})," Excluir"));
                 })) : h('div',{style:{padding:12,textAlign:'center',color:'var(--ink-soft)'}},'Nenhuma instituição conectada. Use o botão “Conectar instituição” na tela de Conciliação Bancária.')
