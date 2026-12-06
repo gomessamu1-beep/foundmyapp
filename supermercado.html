@@ -38,6 +38,14 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 #productEditor{width:min(980px,calc(100vw - 32px));max-height:calc(100dvh - 24px)}
 #productEditor .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
 #productEditor .field{min-width:0}
+.master-picker{position:relative;display:flex;gap:6px;align-items:stretch}
+.master-picker>input{flex:1;min-width:0}
+.master-picker .picker-search{flex:0 0 46px;padding:8px;font-size:17px}
+.picker-results{position:absolute;left:0;right:52px;top:calc(100% + 5px);z-index:30;max-height:220px;overflow:auto;background:#fff;border:1px solid #cbd5d0;border-radius:10px;box-shadow:0 10px 28px #0002}
+.picker-results button{display:block;width:100%;text-align:left;border-radius:0;background:#fff;color:var(--ink);padding:11px 12px;border-bottom:1px solid #edf0ec;font-weight:600}
+.picker-results button:hover{background:#e8f1eb;color:var(--green)}
+.picker-results .picker-empty{padding:12px;color:var(--muted);font-size:13px}
+
 #productEditor input{min-width:0;width:100%}
 #productEditor .actions{position:sticky;bottom:-24px;z-index:2;background:#fff;padding:12px 0 4px}
 .modal-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
@@ -104,8 +112,8 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 <div class="modal-heading"><h3 id="productEditorTitle">Cadastrar produto</h3><button type="button" class="modal-close" id="closeProductEditorBtn" aria-label="Fechar">×</button></div>
 <div class="grid">
 <div class="field wide"><label>Nome do produto</label><input id="editProductName" placeholder="Nome do produto"></div>
-<div class="field"><label>Marca</label><input id="editProductBrand" list="supermarketBrandOptions" placeholder="Marca"><datalist id="supermarketBrandOptions"></datalist></div>
-<div class="field"><label>Categoria</label><input id="editProductCategory" list="supermarketCategoryOptions" placeholder="Categoria"><datalist id="supermarketCategoryOptions"></datalist></div>
+<div class="field"><label>Marca *</label><div class="master-picker" data-picker="brand"><input id="editProductBrand" autocomplete="off" placeholder="Digite para buscar a marca"><button type="button" class="secondary picker-search" id="openBrandPickerBtn" aria-label="Consultar marcas cadastradas" title="Consultar marcas cadastradas">🔍</button><div class="picker-results hidden" id="brandPickerResults"></div></div></div>
+<div class="field"><label>Categoria *</label><div class="master-picker" data-picker="category"><input id="editProductCategory" autocomplete="off" placeholder="Digite para buscar a categoria"><button type="button" class="secondary picker-search" id="openCategoryPickerBtn" aria-label="Consultar categorias cadastradas" title="Consultar categorias cadastradas">🔍</button><div class="picker-results hidden" id="categoryPickerResults"></div></div></div>
 <div class="field wide"><label>Código de barras</label><input id="editProductBarcode" inputmode="numeric" placeholder="Código de barras"></div>
 <div class="field wide"><button type="button" class="secondary" id="readShelfLabelBtn">📷 Ler etiqueta do supermercado</button><div id="labelScanner" class="hidden"><video id="labelVideo" autoplay playsinline muted></video><div class="scan-actions"><button type="button" id="captureLabelBtn">Capturar e preencher</button><button type="button" class="secondary" id="closeLabelScannerBtn">Fechar câmera</button></div><div id="labelScanStatus" class="muted">Aponte a câmera para a etiqueta e toque em Capturar e preencher.</div></div></div>
 <div class="field wide"><label>Link da foto (URL)</label><input id="editProductImage" placeholder="https://..."></div>
@@ -297,6 +305,7 @@ $('finishBtn').onclick=async()=>{
  await db.from('shopping_lists').update({status:'completed',completed_at:new Date().toISOString(),store_name}).eq('id',currentList.id).eq('user_id',user.id);
  alert('Compra salva no histórico!');currentList=null;await loadCurrentList();await loadHistory();
 };
+let supermarketCategoryRows=[],supermarketBrandRows=[];
 async function loadSupermarketMasters(){
  const [cats,brands]=await Promise.all([
   db.from('supermarket_categories').select('*').eq('user_id',user.id).eq('active',true).order('name'),
@@ -304,6 +313,7 @@ async function loadSupermarketMasters(){
  ]);
  if(cats.error||brands.error){const err=cats.error||brands.error;['supermarketCategoriesList','supermarketBrandsList'].forEach(id=>{if($(id))$(id).textContent=err.message});return}
  const categoryRows=cats.data||[],brandRows=brands.data||[];
+ supermarketCategoryRows=categoryRows;supermarketBrandRows=brandRows;
  $('supermarketCategoriesList').innerHTML=categoryRows.length?categoryRows.map(x=>'<div class="row"><span style="flex:1;min-width:0">'+safe(x.name)+'</span><div class="actions" style="flex-wrap:nowrap"><button class="secondary" style="padding:5px 9px" onclick="editSupermarketMaster(\'supermarket_categories\',\''+x.id+'\',\''+safe(x.name).replace(/\\\\/g,'\\\\\\\\').replace(/'/g,"\\\\'")+'\')">Editar</button><button class="danger" style="padding:5px 9px" onclick="deleteSupermarketMaster(\'supermarket_categories\',\''+x.id+'\')">Excluir</button></div></div>').join(''):'<p class="muted">Nenhuma categoria cadastrada.</p>';
  $('supermarketBrandsList').innerHTML=brandRows.length?brandRows.map(x=>'<div class="row"><span style="flex:1;min-width:0">'+safe(x.name)+'</span><div class="actions" style="flex-wrap:nowrap"><button class="secondary" style="padding:5px 9px" onclick="editSupermarketMaster(\'supermarket_brands\',\''+x.id+'\',\''+safe(x.name).replace(/\\\\/g,'\\\\\\\\').replace(/'/g,"\\\\'")+'\')">Editar</button><button class="danger" style="padding:5px 9px" onclick="deleteSupermarketMaster(\'supermarket_brands\',\''+x.id+'\')">Excluir</button></div></div>').join(''):'<p class="muted">Nenhuma marca cadastrada.</p>';
  $('supermarketCategoryOptions').innerHTML=categoryRows.map(x=>'<option value="'+safe(x.name)+'"></option>').join('');
@@ -381,6 +391,30 @@ $('saveMasterEditorBtn').onclick=async()=>{
   await loadSupermarketMasters();
  }finally{$('saveMasterEditorBtn').disabled=false}
 };
+function renderMasterPicker(type,term='',showAll=false){
+ const isBrand=type==='brand',rows=isBrand?supermarketBrandRows:supermarketCategoryRows;
+ const box=$(isBrand?'brandPickerResults':'categoryPickerResults');
+ const input=$(isBrand?'editProductBrand':'editProductCategory');
+ const query=normalizeProductText(term||'');
+ const matches=rows.filter(row=>showAll||!query||normalizeProductText(row.name).includes(query));
+ box.innerHTML=matches.length?matches.map(row=>'<button type="button" data-master-choice="'+safe(row.id)+'">'+safe(row.name)+'</button>').join(''):'<div class="picker-empty">Nenhum cadastro encontrado. Cadastre primeiro em Cadastros > '+(isBrand?'Marcas':'Categorias')+'.</div>';
+ box.classList.remove('hidden');
+ box.querySelectorAll('[data-master-choice]').forEach(button=>button.addEventListener('click',()=>{
+  const selected=rows.find(row=>String(row.id)===button.dataset.masterChoice);
+  if(selected)input.value=selected.name;
+  box.classList.add('hidden');
+ }));
+}
+function hideMasterPickers(){
+ $('brandPickerResults').classList.add('hidden');$('categoryPickerResults').classList.add('hidden');
+}
+$('editProductBrand').addEventListener('input',()=>renderMasterPicker('brand',$('editProductBrand').value));
+$('editProductCategory').addEventListener('input',()=>renderMasterPicker('category',$('editProductCategory').value));
+$('openBrandPickerBtn').onclick=()=>renderMasterPicker('brand','',true);
+$('openCategoryPickerBtn').onclick=()=>renderMasterPicker('category','',true);
+document.addEventListener('click',event=>{
+ if(!event.target.closest('.master-picker'))hideMasterPickers();
+});
 let editingProductId=null;
 async function loadProducts(){
  const term=$('productSearch').value.trim();let q=db.from('products').select('*').eq('user_id',user.id).order('name').limit(100);
@@ -394,6 +428,7 @@ window.newProduct=()=>{
  $('productEditorTitle').textContent='Cadastrar produto';
  $('saveProductBtn').textContent='Cadastrar produto';
  $('productEditorMsg').textContent='Preencha os dados do produto. O código de barras e a foto são opcionais.';
+ hideMasterPickers();
  $('productEditorOverlay').classList.remove('hidden');
 };
 $('newProductBtn').onclick=window.newProduct;
@@ -406,6 +441,7 @@ window.editProduct=id=>{
  $('productEditorTitle').textContent='Editar produto';
  $('saveProductBtn').textContent='Salvar alterações';
  $('productEditorMsg').textContent='';
+ hideMasterPickers();
  $('productEditorOverlay').classList.remove('hidden');
 };
 window.deleteProduct=async id=>{
@@ -425,9 +461,12 @@ function normalizeProductText(value){
 $('saveProductBtn').onclick=async()=>{
  const name=upperText($('editProductName').value).trim(),barcode=$('editProductBarcode').value.trim().replace(/\D/g,'')||null;
  const brand=upperText($('editProductBrand').value).trim()||null;
+ const category=upperText($('editProductCategory').value).trim();
  if(!name){$('productEditorMsg').textContent='Informe o nome do produto.';return}
+ if(!brand||!supermarketBrandRows.some(row=>upperText(row.name)===brand)){$('productEditorMsg').textContent='Selecione uma marca já cadastrada usando a lupa ou a busca.';$('editProductBrand').focus();return}
+ if(!category||!supermarketCategoryRows.some(row=>upperText(row.name)===category)){$('productEditorMsg').textContent='Selecione uma categoria já cadastrada usando a lupa ou a busca.';$('editProductCategory').focus();return}
  const sourceImageUrl=$('editProductImage').value.trim()||null;
- const data={user_id:user.id,name,barcode,brand,category:upperText($('editProductCategory').value).trim()||null,image_url:null,image_source_url:sourceImageUrl};
+ const data={user_id:user.id,name,barcode,brand,category,image_url:null,image_source_url:sourceImageUrl};
  $('saveProductBtn').disabled=true;
  $('productEditorMsg').textContent='Verificando se o produto já está cadastrado...';
  try{
