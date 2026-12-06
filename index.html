@@ -4925,11 +4925,12 @@
         const userId = session?.user?.id;
         if (!userId || !supabaseClient) throw new Error("Não foi possível acessar a contabilidade. Faça login novamente.");
 
+        const origensBaixa = ["CONTAS_PAGAR", "CONCILIACAO BANCARIA"];
         const { data: vinculados, error: erroBusca } = await supabaseClient
           .from("contabilidade_lancamentos")
           .select("id")
           .eq("user_id", userId)
-          .eq("origem", "CONTAS_PAGAR")
+          .in("origem", origensBaixa)
           .eq("origem_id", idTitulo);
         if (erroBusca) throw erroBusca;
 
@@ -4946,7 +4947,7 @@
             .from("contabilidade_lancamentos")
             .delete()
             .eq("user_id", userId)
-            .eq("origem", "CONTAS_PAGAR")
+            .in("origem", origensBaixa)
             .eq("origem_id", idTitulo);
           if (erroCabecalhos) throw erroCabecalhos;
         }
@@ -4956,7 +4957,7 @@
           .from("contabilidade_lancamentos")
           .select("id")
           .eq("user_id", userId)
-          .eq("origem", "CONTAS_PAGAR")
+          .in("origem", origensBaixa)
           .eq("origem_id", idTitulo);
         if (erroConferenciaCab) throw erroConferenciaCab;
 
@@ -5012,9 +5013,21 @@
         try {
           if (type === "pagar") await removerLancamentoContabilBaixaPagar(id);
 
-          const estornoUpdater = prev => prev.map(p => (String(p.id) === String(id) || (transId && p.transferenciaId === transId)) ? { ...p, status: "Em aberto", bancoBaixaId: null, dataBaixa: null } : p);
-          if (type === "pagar") { updateContasPagar(estornoUpdater); if (transId) updateContasReceber(estornoUpdater); }
-          else if (type === "receber") { updateContasReceber(estornoUpdater); if (transId) updateContasPagar(estornoUpdater); }
+          // Persiste a reabertura diretamente e aguarda o Supabase confirmar antes de atualizar a tela.
+          const reabrir = prev => prev.map(p => (String(p.id) === String(id) || (transId && p.transferenciaId === transId))
+            ? { ...p, status: "Em aberto", bancoBaixaId: null, dataBaixa: null, tipoPagamentoId: null, tipoPagamentoDescricao: null, tipoRecebimentoId: null, tipoRecebimentoDescricao: null, formaBaixa: null }
+            : p);
+          const novoPagar = type === "pagar" || transId ? reabrir(contasPagar) : contasPagar;
+          const novoReceber = type === "receber" || transId ? reabrir(contasReceber) : contasReceber;
+          const { error: erroSalvarEstorno } = await supabaseClient.from("app_data").upsert({
+            user_id: session.user.id, purchases, contas_pagar: novoPagar, contas_receber: novoReceber,
+            cartoes, contas_bancarias: contasBancarias, categorias, depara: deparaList,
+            faturas_fechadas: faturasFechadas, faturas_baixadas: faturasBaixadas,
+            dias_fechados: diasFechados, meses_fechados: mesesFechados, updated_at: new Date()
+          }, { onConflict: "user_id" });
+          if (erroSalvarEstorno) throw erroSalvarEstorno;
+          if (type === "pagar" || transId) setContasPagar(novoPagar);
+          if (type === "receber" || transId) setContasReceber(novoReceber);
         } catch (e) {
           console.error("Erro ao estornar baixa e remover lançamento contábil:", e);
           alert("Não foi possível concluir o estorno: " + (e.message || "erro desconhecido"));
