@@ -5066,26 +5066,35 @@
 
       function encontrarTransacaoPluggyParaMovimentacao(item, contaSistema) {
         if (!item || !contaSistema || !contaSistema.pluggyAccountId) return null;
-        const valorSistema = Math.abs(Number(item.valorDebito || item.valorCredito || 0));
+        const valorSistema = Math.round(Math.abs(Number(item.valorDebito || item.valorCredito || 0)) * 100);
+        const dataSistema = String(item.data || "").slice(0,10);
+        if (!dataSistema || !Number.isFinite(valorSistema)) return null;
+        const distanciaData = data => {
+          const a = new Date(dataSistema + "T12:00:00");
+          const b = new Date(String(data || "").slice(0,10) + "T12:00:00");
+          return Number.isNaN(a.getTime()) || Number.isNaN(b.getTime()) ? 999 : Math.abs(Math.round((a - b) / 86400000));
+        };
         const candidatos = (pluggyTransactions || []).filter(t =>
           String(t.accountId) === String(contaSistema.pluggyAccountId) &&
-          String(t.date || "").slice(0,10) === String(item.data || "") &&
           (String(t.type || "").toUpperCase() === "DEBIT" ? item.tipo === "Débito" : item.tipo === "Crédito") &&
-          Math.abs(Math.abs(Number(t.amount || 0)) - valorSistema) <= 0.01
+          Math.round(Math.abs(Number(t.amount || 0)) * 100) === valorSistema &&
+          distanciaData(t.date) <= 1
         );
         if (candidatos.length === 1) return candidatos[0];
         if (candidatos.length > 1) {
-          const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+          const norm = value => String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
           const descricaoSistema = norm(item.descricao);
           const porDescricao = candidatos.filter(t => {
             const descricaoBanco = norm(t.description || t.rawDescription);
             return descricaoSistema && descricaoBanco && (descricaoSistema.includes(descricaoBanco) || descricaoBanco.includes(descricaoSistema));
           });
           if (porDescricao.length === 1) return porDescricao[0];
+          const menorDistancia = Math.min(...candidatos.map(t => distanciaData(t.date)));
+          const maisProximo = candidatos.filter(t => distanciaData(t.date) === menorDistancia);
+          if (maisProximo.length === 1) return maisProximo[0];
         }
         return null;
       }
-
       function calcularSaldoSistemaBancario(conta, dataLimiteExclusiva = null) {
         if (!conta) return null;
         const dataBase = String(conta.dataSaldoInicial || "0000-00-00");
@@ -7976,19 +7985,57 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
                     localStorage.setItem("foundmyapp-pluggy-concil-v1", JSON.stringify(next));
                   };
                   const conciliarSelecionados = () => {
-                    if (!contaKey || pluggySistemaSelecionados.length !== 1 || pluggyBancoSelecionados.length !== 1) {
-                      alert("Selecione exatamente um lançamento do sistema e um lançamento da Pluggy.");
+                    if (!contaKey || !pluggySistemaSelecionados.length || !pluggyBancoSelecionados.length) {
+                      alert("Selecione ao menos um lançamento do sistema e um lançamento da Pluggy.");
                       return;
                     }
-                    const sistemaId = String(pluggySistemaSelecionados[0]);
-                    const pluggyTxId = String(pluggyBancoSelecionados[0]);
-                    if (parSistema.has(sistemaId) || parPluggy.has(pluggyTxId)) {
+                    if (pluggySistemaSelecionados.length !== pluggyBancoSelecionados.length) {
+                      alert("Para conciliar em lote, selecione a mesma quantidade de lançamentos nos dois lados.");
+                      return;
+                    }
+                    const centavos = valor => Math.round(Math.abs(Number(valor || 0)) * 100);
+                    const sentidoSistema = item => item.tipo === "Débito" ? "DEBIT" : "CREDIT";
+                    const sistemaDisponivel = pluggySistemaSelecionados.map(id => sistemaPorId.get(String(id))).filter(Boolean);
+                    const pluggyDisponivel = pluggyBancoSelecionados.map(id => pluggyPorId.get(String(id))).filter(Boolean);
+                    if (sistemaDisponivel.length !== pluggySistemaSelecionados.length || pluggyDisponivel.length !== pluggyBancoSelecionados.length) {
+                      alert("Um ou mais lançamentos selecionados não estão disponíveis no período consultado.");
+                      return;
+                    }
+                    const paresNovos = [];
+                    const pluggyRestantes = [...pluggyDisponivel];
+                    for (const item of sistemaDisponivel) {
+                      const candidatos = pluggyRestantes.filter(tx =>
+                        centavos(item.tipo === "Débito" ? item.valorDebito : item.valorCredito) === centavos(tx.amount) &&
+                        sentidoSistema(item) === String(tx.type || "").toUpperCase()
+                      );
+                      if (candidatos.length !== 1) {
+                        alert(candidatos.length
+                          ? "Há mais de uma movimentação da Pluggy com o mesmo valor e sentido. Selecione somente o par correto."
+                          : "Não encontrei um par com o mesmo valor e sentido para todos os lançamentos selecionados.");
+                        return;
+                      }
+                      const tx = candidatos[0];
+                      paresNovos.push({ sistemaId:String(item.id), pluggyId:String(tx.id) });
+                      pluggyRestantes.splice(pluggyRestantes.findIndex(x => String(x.id) === String(tx.id)), 1);
+                    }
+                    if (pluggyRestantes.length) {
+                      alert("Há lançamentos da Pluggy sem par correspondente. Confira os valores selecionados.");
+                      return;
+                    }
+                    if (paresNovos.some(p => parSistema.has(p.sistemaId) || parPluggy.has(p.pluggyId))) {
                       alert("Um dos lançamentos já está conciliado. Remova a conciliação atual antes de criar outro vínculo.");
                       return;
                     }
+                    const vinculosMantidos = (dados.vinculos || []).filter(v =>
+                      String(v.contaId) !== contaKey ||
+                      !paresNovos.some(p => String(v.sistemaId) === p.sistemaId || String(v.pluggyId) === p.pluggyId)
+                    );
                     const next = {
-                      vinculos: [...(dados.vinculos || []).filter(v => !(String(v.contaId) === contaKey && (String(v.sistemaId) === sistemaId || String(v.pluggyId) === pluggyTxId))), { contaId:contaKey, sistemaId, pluggyId:pluggyTxId }],
-                      removidos: (dados.removidos || []).filter(v => !(String(v.contaId) === contaKey && String(v.sistemaId) === sistemaId && String(v.pluggyId) === pluggyTxId))
+                      vinculos: [...vinculosMantidos, ...paresNovos.map(p => ({ contaId:contaKey, sistemaId:p.sistemaId, pluggyId:p.pluggyId }))],
+                      removidos: (dados.removidos || []).filter(v =>
+                        String(v.contaId) !== contaKey ||
+                        !paresNovos.some(p => String(v.sistemaId) === p.sistemaId && String(v.pluggyId) === p.pluggyId)
+                      )
                     };
                     salvarDados(next);
                     setPluggySistemaSelecionados([]);
