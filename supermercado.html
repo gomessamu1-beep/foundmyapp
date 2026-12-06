@@ -523,7 +523,7 @@ async function lookupCosmosProduct(force=false){
 function scheduleCosmosLookup(){
  clearTimeout(cosmosLookupTimer);cosmosLookupSequence++;
  const code=$('editProductBarcode').value.replace(/\\D/g,'');
- if(!validGtin(code)){if(code.length===8||code.length===12||code.length===13||code.length===14)resetCosmosLookup();return}
+ if(!validGtin(code)){resetCosmosLookup();return}
  cosmosLookupTimer=setTimeout(()=>lookupCosmosProduct(false),450);
 }
 $('editProductBarcode').addEventListener('input',scheduleCosmosLookup);
@@ -545,6 +545,7 @@ window.newProduct=()=>{
  editingProductId=null;
  ['editProductName','editProductBrand','editProductCategory','editProductBarcode','editProductImage'].forEach(id=>$(id).value='');
  updateProductPhotoPreview('');
+ resetCosmosLookup();
  $('productEditorTitle').textContent='Cadastrar produto';
  $('saveProductBtn').textContent='Cadastrar produto';
  $('productEditorMsg').textContent='Preencha os dados do produto. O código de barras e a foto são opcionais.';
