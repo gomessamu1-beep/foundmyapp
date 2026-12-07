@@ -1,14 +1,17 @@
 package br.com.foundmyapp
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.PermissionRequest
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -21,6 +24,8 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
     private var fileChooserCallback: android.webkit.ValueCallback<Array<Uri>>? = null
+    private var cameraPermissionRequest: PermissionRequest? = null
+    private val CAMERA_PERMISSION_REQUEST_CODE = 4103
 
     companion object {
         private const val FILE_CHOOSER_REQUEST_CODE = 4102
@@ -89,6 +94,24 @@ class MainActivity : Activity() {
         }
 
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest?) {
+                runOnUiThread {
+                    val permissionRequest = request ?: return@runOnUiThread
+                    val isTrustedOrigin = permissionRequest.origin.host == APP_HOST
+                    val requestsCamera = permissionRequest.resources?.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE) == true
+                    if (!isTrustedOrigin || !requestsCamera) {
+                        permissionRequest.deny()
+                        return@runOnUiThread
+                    }
+                    if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                        permissionRequest.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+                    } else {
+                        cameraPermissionRequest?.deny()
+                        cameraPermissionRequest = permissionRequest
+                        requestPermissions(arrayOf(Manifest.permission.CAMERA), CAMERA_PERMISSION_REQUEST_CODE)
+                    }
+                }
+            }
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 progressBar.progress = newProgress
                 progressBar.visibility = if (newProgress >= 100) View.GONE else View.VISIBLE
@@ -127,6 +150,21 @@ class MainActivity : Activity() {
             webView.loadUrl("$APP_URL?origem=android&abertura=" + System.currentTimeMillis())
         } else {
             webView.restoreState(savedInstanceState)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == CAMERA_PERMISSION_REQUEST_CODE) {
+            val request = cameraPermissionRequest
+            cameraPermissionRequest = null
+            if (request != null) {
+                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+                } else {
+                    request.deny()
+                }
+            }
         }
     }
 
