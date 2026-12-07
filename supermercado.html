@@ -104,7 +104,13 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 <div class="actions" style="margin-top:10px"><button id="newListBtn" class="secondary">Nova lista</button><button id="finishBtn">Finalizar compra</button></div>
 </div>
 <div class="panel">
-<h2>Adicionar item</h2>
+<div class="row" style="align-items:center;justify-content:space-between;gap:10px"><h2 style="margin:0">Itens da compra</h2><button type="button" id="openAddItemBtn">+ Adicionar item</button></div>
+<div id="listItems"><p class="muted">Carregando lista...</p></div>
+<div class="row"><strong>Total previsto</strong><strong class="total" id="listTotal">R$ 0,00</strong></div>
+</div>
+<div id="addItemOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="addItemTitle">
+<div class="modal-card" style="width:min(720px,calc(100vw - 32px))">
+<div class="modal-heading"><h3 id="addItemTitle">Adicionar item à lista</h3><button type="button" class="modal-close" id="closeAddItemBtn" aria-label="Fechar">×</button></div>
 <div class="grid">
 <div class="field wide"><label>Produto</label><input id="itemName" placeholder="Ex.: Arroz 5 kg"></div>
 <div class="field"><label>Quantidade</label><input id="itemQty" type="number" min="0.001" step="0.001" value="1"></div>
@@ -116,8 +122,7 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 <div class="muted" id="scanHelp">Escaneie ou digite o código e busque o produto na internet para preencher nome, marca e foto.</div>
 <div id="lookupStatus" class="lookup-status muted"></div>
 <div id="productPreview" class="product-preview hidden"><img id="productPreviewImage" alt="Foto do produto"><div><strong id="productPreviewName"></strong><div id="productPreviewBrand" class="itemmeta"></div><div class="itemmeta">Informações encontradas na internet. Confira antes de adicionar.</div></div></div>
-</div>
-<div class="panel"><h2>Itens da compra</h2><div id="listItems"><p class="muted">Carregando lista...</p></div><div class="row"><strong>Total previsto</strong><strong class="total" id="listTotal">R$ 0,00</strong></div></div>
+</div></div>
 </section>
 <section id="tab-produtos" class="hidden">
 <div class="panel"><div class="row" style="align-items:center;justify-content:space-between;gap:10px"><h2>Cadastro de produtos</h2><button id="newProductBtn">+ Novo produto</button></div><p class="muted">Cadastre produtos mesmo que ainda não tenham sido incluídos em uma compra.</p><div class="grid"><div class="field wide"><label>Buscar produto ou código</label><input id="productSearch" placeholder="Digite nome ou código de barras"></div></div><div id="productsList" style="margin-top:10px"></div>
@@ -286,6 +291,11 @@ function renderItems(){
 }
 window.toggleItem=async(id,checked)=>{const r=await db.from('shopping_list_items').update({checked}).eq('id',id).eq('user_id',user.id);if(r.error)alert(r.error.message);await loadItems()};
 window.removeItem=async id=>{if(!confirm('Remover este item da lista?'))return;const r=await db.from('shopping_list_items').delete().eq('id',id).eq('user_id',user.id);if(r.error)alert(r.error.message);await loadItems()};
+const openAddItem=()=>{$('addItemOverlay').classList.remove('hidden');setTimeout(()=>$('itemName').focus(),50)};
+const closeAddItem=()=>{$('addItemOverlay').classList.add('hidden');$('scannerBox').classList.add('hidden')};
+$('openAddItemBtn').onclick=openAddItem;
+$('closeAddItemBtn').onclick=closeAddItem;
+$('addItemOverlay').addEventListener('click',e=>{if(e.target===$('addItemOverlay'))return});
 $('addItemBtn').onclick=async()=>{
  const name=upperText($('itemName').value).trim(),quantity=Number($('itemQty').value||1),unit_price=Number($('itemPrice').value||0),barcode=$('itemBarcode').value.trim();
  if(!name||quantity<=0||unit_price<0){alert('Informe produto, quantidade e preço válidos.');return}
@@ -302,7 +312,7 @@ $('addItemBtn').onclick=async()=>{
  const r=await db.from('shopping_list_items').insert({user_id:user.id,list_id:currentList.id,product_id,barcode:barcode||null,name:upperText(name),quantity,unit_price});
  if(r.error){alert(r.error.message);return}
  foundProduct=null;showProductPreview(null);$('lookupStatus').textContent='';
- ['itemName','itemPrice','itemBarcode'].forEach(id=>$(id).value='');$('itemQty').value='1';await loadItems();
+ ['itemName','itemPrice','itemBarcode'].forEach(id=>$(id).value='');$('itemQty').value='1';closeAddItem();await loadItems();
 };
 $('newListBtn').onclick=async()=>{
  if(items.length&&!confirm('Criar uma nova lista? A lista atual continuará salva como aberta.'))return;
