@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - principal
+      - apk-android
     paths:
       - "index.html"
       - "supermercado.html"
