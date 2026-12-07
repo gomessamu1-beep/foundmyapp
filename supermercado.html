@@ -129,13 +129,13 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 <div id="productEditorOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="productEditorTitle"><div id="productEditor" class="modal-card">
 <div class="modal-heading"><h3 id="productEditorTitle">Cadastrar produto</h3><button type="button" class="modal-close" id="closeProductEditorBtn" aria-label="Fechar">×</button></div>
 <div class="grid">
-<div class="field wide"><label>Código de barras / EAN *</label><input id="editProductBarcode" inputmode="numeric" autocomplete="off" placeholder="Digite ou escaneie primeiro o EAN"></div>
+<div class="field wide"><label>Código de barras / EAN *</label><input id="editProductBarcode" inputmode="numeric" autocomplete="off" placeholder="Digite ou escaneie primeiro o EAN"><div class="actions" style="margin-top:8px"><button type="button" class="secondary" id="scanProductBarcodeBtn">📷 Ler código de barras</button></div></div>
 <div class="field wide"><div class="actions"><button type="button" class="secondary" id="retryCosmosLookupBtn">🔎 Consultar</button></div><div id="cosmosLookupStatus" class="lookup-status muted" aria-live="polite">Digite ou escaneie o EAN e clique em Consultar.</div></div>
 <div class="field wide"><label>Nome do produto</label><input id="editProductName" placeholder="Nome do produto"></div>
 <div class="field"><label>Marca *</label><div class="master-picker" data-picker="brand"><input id="editProductBrand" autocomplete="off" placeholder="Digite para buscar a marca"><button type="button" class="secondary picker-search" id="openBrandPickerBtn" aria-label="Consultar marcas cadastradas" title="Consultar marcas cadastradas">🔍</button><div class="picker-results hidden" id="brandPickerResults"></div></div></div>
 <div class="field"><label>Categoria *</label><div class="master-picker" data-picker="category"><input id="editProductCategory" autocomplete="off" placeholder="Digite para buscar a categoria"><button type="button" class="secondary picker-search" id="openCategoryPickerBtn" aria-label="Consultar categorias cadastradas" title="Consultar categorias cadastradas">🔍</button><div class="picker-results hidden" id="categoryPickerResults"></div></div></div>
 <div class="field wide"><a class="bluesoft-cosmos-btn" href="https://cosmos.bluesoft.com.br/" target="_blank" rel="noopener noreferrer" aria-label="Abrir cadastro online Bluesoft Cosmos em nova aba"><span class="bluesoft-cosmos-logo" aria-hidden="true"><span class="bluesoft-cosmos-word"><span class="blue">blue</span><span class="soft">soft</span></span><span class="bluesoft-cosmos-sub">COSMOS</span></span><span class="bluesoft-cosmos-copy"><span>Cadastro Online Bluesoft</span><small>Abrir catálogo oficial para consulta manual ↗</small></span></a></div>
-<div class="field wide"><button type="button" class="secondary" id="readShelfLabelBtn">📷 Ler etiqueta do supermercado</button><div id="labelScanner" class="hidden"><video id="labelVideo" autoplay playsinline muted></video><div class="scan-actions"><button type="button" id="captureLabelBtn">Capturar e preencher</button><button type="button" class="secondary" id="closeLabelScannerBtn">Fechar câmera</button></div><div id="labelScanStatus" class="muted">Aponte a câmera para a etiqueta e toque em Capturar e preencher.</div></div></div>
+<div class="field wide"><div id="labelScanner" class="hidden"><video id="labelVideo" autoplay playsinline muted></video><div class="scan-actions"><button type="button" id="captureLabelBtn">Capturar e preencher</button><button type="button" class="secondary" id="closeLabelScannerBtn">Fechar câmera</button></div><div id="labelScanStatus" class="muted">Aponte a câmera para a etiqueta e toque em Capturar e preencher.</div></div></div>
 <div class="field wide"><label>Link da foto (URL)</label><input id="editProductImage" placeholder="https://..."></div>
 <div class="field wide"><label>Pré-visualização da foto</label><div class="product-photo-wrap hidden" id="productPhotoWrap"><button type="button" class="product-photo-preview" id="productPhotoPreviewBtn" title="Clique para ampliar"><img id="productPhotoPreview" alt="Foto do produto"><span>🔍 Clique na foto para ampliar</span></button><button type="button" class="product-photo-clear" id="clearProductPhotoBtn" aria-label="Remover foto" title="Remover foto">×</button></div><div id="productPhotoEmpty" class="muted">A foto vinculada aparecerá aqui.</div></div>
 <div class="field wide"><button type="button" class="secondary" id="searchProductImagesBtn">Buscar fotos na Open Food Facts</button><div class="image-search-heading"><div id="imageSearchStatus" class="lookup-status muted"></div><button type="button" class="image-search-close hidden" id="closeImageSearchResultsBtn" aria-label="Fechar resultados" title="Fechar resultados">×</button></div><div id="imageSearchResults" class="image-results"></div></div>
@@ -764,7 +764,7 @@ async function stopLabelCamera(){
  if(labelStream){labelStream.getTracks().forEach(t=>t.stop());labelStream=null}
  $('labelVideo').srcObject=null;$('labelScanner').classList.add('hidden');
 }
-$('readShelfLabelBtn').onclick=async()=>{
+async function startProductBarcodeScanner(){
  const panel=$('labelScanner');panel.classList.remove('hidden');
  $('labelScanStatus').textContent='Abrindo a câmera...';
  try{
@@ -784,7 +784,7 @@ $('readShelfLabelBtn').onclick=async()=>{
      for(const hit of hits){
       const value=String(hit.rawValue||'');
       const code=extractLabelCode(value)||(validEan13(value)?value:'');
-      if(code){lastDetectedLabelCode=code;$('editProductBarcode').value=code;$('labelScanStatus').textContent='Código identificado: '+code+'. Agora capture a etiqueta para ler a descrição.';break}
+      if(code){lastDetectedLabelCode=code;$('editProductBarcode').value=code;$('labelScanStatus').textContent='Código identificado: '+code+'. Consultando Open Food Facts e Bluesoft Cosmos...';labelScanLoop=false;if(labelStream){labelStream.getTracks().forEach(t=>t.stop());labelStream=null}$('labelVideo').srcObject=null;$('labelScanner').classList.add('hidden');await lookupCosmosProduct(true);return}
      }
     }
    }catch(e){}
@@ -794,6 +794,7 @@ $('readShelfLabelBtn').onclick=async()=>{
   $('labelScanStatus').textContent='Não foi possível abrir a câmera: '+(error.message||error)+' Verifique a permissão e abra o site em HTTPS.';
  }
 };
+$('scanProductBarcodeBtn').onclick=startProductBarcodeScanner;
 $('captureLabelBtn').onclick=async()=>{
  const video=$('labelVideo');
  if(!labelStream||video.readyState<2){$('labelScanStatus').textContent='Aguarde a câmera iniciar.';return}
