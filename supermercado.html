@@ -424,13 +424,31 @@ function renderMasterPicker(type,term='',showAll=false){
  const input=$(isBrand?'editProductBrand':'editProductCategory');
  const query=normalizeProductText(term||'');
  const matches=rows.filter(row=>showAll||!query||normalizeProductText(row.name).includes(query));
- box.innerHTML=matches.length?matches.map(row=>'<button type="button" data-master-choice="'+safe(row.id)+'">'+safe(row.name)+'</button>').join(''):'<div class="picker-empty">Nenhum cadastro encontrado. Cadastre primeiro em Cadastros > '+(isBrand?'Marcas':'Categorias')+'.</div>';
+ box.innerHTML=matches.length?matches.map(row=>'<button type="button" data-master-choice="'+safe(row.id)+'">'+safe(row.name)+'</button>').join(''):'<div class="picker-empty">Nenhum cadastro encontrado. Você pode digitar um novo nome; ele será cadastrado ao salvar o produto.</div>';
  box.classList.remove('hidden');
  box.querySelectorAll('[data-master-choice]').forEach(button=>button.addEventListener('click',()=>{
   const selected=rows.find(row=>String(row.id)===button.dataset.masterChoice);
   if(selected)input.value=selected.name;
   box.classList.add('hidden');
  }));
+}
+async function ensureProductMaster(table,name){
+ const normalized=normalizeProductText(name);
+ const rows=table==='supermarket_brands'?supermarketBrandRows:supermarketCategoryRows;
+ const existing=rows.find(row=>normalizeProductText(row.name)===normalized);
+ if(existing)return existing;
+ const inserted=await db.from(table).insert({user_id:user.id,name}).select('id,name').single();
+ if(!inserted.error){
+  const row=inserted.data;
+  if(table==='supermarket_brands')supermarketBrandRows=[...supermarketBrandRows,row];
+  else supermarketCategoryRows=[...supermarketCategoryRows,row];
+  return row;
+ }
+ if(inserted.error.code==='23505'){
+  const retry=await db.from(table).select('id,name').eq('user_id',user.id).ilike('name',name).limit(1).maybeSingle();
+  if(!retry.error&&retry.data)return retry.data;
+ }
+ throw new Error('Não foi possível cadastrar '+(table==='supermarket_brands'?'a marca':'a categoria')+': '+inserted.error.message);
 }
 function hideMasterPickers(){
  $('brandPickerResults').classList.add('hidden');$('categoryPickerResults').classList.add('hidden');
@@ -620,8 +638,8 @@ $('saveProductBtn').onclick=async()=>{
  const brand=upperText($('editProductBrand').value).trim()||null;
  const category=upperText($('editProductCategory').value).trim();
  if(!name){$('productEditorMsg').textContent='Informe o nome do produto.';return}
- if(!brand||!supermarketBrandRows.some(row=>upperText(row.name)===brand)){$('productEditorMsg').textContent='Selecione uma marca já cadastrada usando a lupa ou a busca.';$('editProductBrand').focus();return}
- if(!category||!supermarketCategoryRows.some(row=>upperText(row.name)===category)){$('productEditorMsg').textContent='Selecione uma categoria já cadastrada usando a lupa ou a busca.';$('editProductCategory').focus();return}
+ if(!brand){$('productEditorMsg').textContent='Informe a marca do produto.';$('editProductBrand').focus();return}
+ if(!category){$('productEditorMsg').textContent='Informe a categoria do produto.';$('editProductCategory').focus();return}
  const sourceImageUrl=$('editProductImage').value.trim()||null;
  const data={user_id:user.id,name,barcode,brand,category,image_url:null,image_source_url:sourceImageUrl};
  $('saveProductBtn').disabled=true;
@@ -643,6 +661,10 @@ $('saveProductBtn').onclick=async()=>{
    $('productEditorMsg').textContent='Este produto já está cadastrado'+(duplicate.brand?' ('+duplicate.brand+')':'')+'. Não foi criado outro registro. Use Editar na lista para alterar o cadastro existente.';
    return;
   }
+  $('productEditorMsg').textContent='Conferindo marca e categoria...';
+  await ensureProductMaster('supermarket_brands',brand);
+  await ensureProductMaster('supermarket_categories',category);
+  await loadSupermarketMasters();
   let storedImageUrl=null;
   if(sourceImageUrl){
    const existingProduct=editingProductId?products.find(p=>String(p.id)===String(editingProductId)):null;
