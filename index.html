@@ -7133,7 +7133,7 @@
                   h('div', { className: 'warning-box-title' }, h(Bell, { size: 16 }), `Atenção: ${terminandoCartao.length} lançamento(s) terminando`),
                   h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 9 } },
                     h('button', { type: 'button', className: 'action-btn', style: { fontSize: 12, padding: '6px 10px' }, onClick: imprimirLancamentosTerminandoCartao }, h(Printer, { size: 14 }), ' Imprimir'),
-                    h('button', { type: 'button', className: 'action-btn', style: { fontSize: 12, padding: '6px 10px' }, onClick: salvarImagemLancamentosTerminandoCartao }, h(Image, { size: 14 }), ' Salvar imagem'),
+                    h('button', { type: 'button', className: 'action-btn', style: { fontSize: 12, padding: '6px 10px' }, onClick: salvarImagemLancamentosTerminandoCartao }, h(Download, { size: 14 }), ' Salvar imagem'),
                     h('button', { type: 'button', className: 'action-btn', style: { fontSize: 12, padding: '6px 10px' }, onClick: () => setMostrarLancamentosTerminando(v => !v) }, mostrarLancamentosTerminando ? 'Ocultar lançamentos' : 'Exibir lançamentos')
                   ),
                   mostrarLancamentosTerminando && h('ul', null, terminandoCartao.map(p => h('li', { key: `term-cartao-${p.id}` }, `${p.descricao} - Parcela ${p.index}/${p.parcelas} (${showMoney(p.valorParcela)})`))), 
