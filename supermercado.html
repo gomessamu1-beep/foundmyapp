@@ -343,8 +343,9 @@ async function loadSupermarketMasters(){
  supermarketCategoryRows=categoryRows;supermarketBrandRows=brandRows;
  $('supermarketCategoriesList').innerHTML=categoryRows.length?categoryRows.map(x=>'<div class="row"><span style="flex:1;min-width:0">'+safe(x.name)+'</span><div class="actions" style="flex-wrap:nowrap"><button class="secondary" style="padding:5px 9px" onclick="editSupermarketMaster(\'supermarket_categories\',\''+x.id+'\',\''+safe(x.name).replace(/\\\\/g,'\\\\\\\\').replace(/'/g,"\\\\'")+'\')">Editar</button><button class="danger" style="padding:5px 9px" onclick="deleteSupermarketMaster(\'supermarket_categories\',\''+x.id+'\')">Excluir</button></div></div>').join(''):'<p class="muted">Nenhuma categoria cadastrada.</p>';
  $('supermarketBrandsList').innerHTML=brandRows.length?brandRows.map(x=>'<div class="row"><span style="flex:1;min-width:0">'+safe(x.name)+'</span><div class="actions" style="flex-wrap:nowrap"><button class="secondary" style="padding:5px 9px" onclick="editSupermarketMaster(\'supermarket_brands\',\''+x.id+'\',\''+safe(x.name).replace(/\\\\/g,'\\\\\\\\').replace(/'/g,"\\\\'")+'\')">Editar</button><button class="danger" style="padding:5px 9px" onclick="deleteSupermarketMaster(\'supermarket_brands\',\''+x.id+'\')">Excluir</button></div></div>').join(''):'<p class="muted">Nenhuma marca cadastrada.</p>';
- $('supermarketCategoryOptions').innerHTML=categoryRows.map(x=>'<option value="'+safe(x.name)+'"></option>').join('');
- $('supermarketBrandOptions').innerHTML=brandRows.map(x=>'<option value="'+safe(x.name)+'"></option>').join('');
+ const categoryOptions=$('supermarketCategoryOptions'),brandOptions=$('supermarketBrandOptions');
+ if(categoryOptions)categoryOptions.innerHTML=categoryRows.map(x=>'<option value="'+safe(x.name)+'"></option>').join('');
+ if(brandOptions)brandOptions.innerHTML=brandRows.map(x=>'<option value="'+safe(x.name)+'"></option>').join('');
 }
 window.deleteSupermarketMaster=async(table,id)=>{
  if(!confirm('Excluir este cadastro auxiliar? Os produtos já cadastrados não serão apagados.'))return;
