@@ -135,7 +135,7 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:14px}
 <div class="field wide"><label>Nome do produto</label><input id="editProductName" placeholder="Nome do produto"></div>
 <div class="field"><label>Marca *</label><div class="master-picker" data-picker="brand"><input id="editProductBrand" autocomplete="off" placeholder="Digite para buscar a marca"><button type="button" class="secondary picker-search" id="openBrandPickerBtn" aria-label="Consultar marcas cadastradas" title="Consultar marcas cadastradas">🔍</button><div class="picker-results hidden" id="brandPickerResults"></div></div></div>
 <div class="field"><label>Categoria *</label><div class="master-picker" data-picker="category"><input id="editProductCategory" autocomplete="off" placeholder="Digite para buscar a categoria"><button type="button" class="secondary picker-search" id="openCategoryPickerBtn" aria-label="Consultar categorias cadastradas" title="Consultar categorias cadastradas">🔍</button><div class="picker-results hidden" id="categoryPickerResults"></div></div></div>
-<div class="field wide"><a class="bluesoft-cosmos-btn" href="https://cosmos.bluesoft.com.br/" target="_blank" rel="noopener noreferrer" aria-label="Abrir cadastro online Bluesoft Cosmos em nova aba"><span class="bluesoft-cosmos-logo" aria-hidden="true"><span class="bluesoft-cosmos-word"><span class="blue">blue</span><span class="soft">soft</span></span><span class="bluesoft-cosmos-sub">COSMOS</span></span><span class="bluesoft-cosmos-copy"><span>Cadastro Online Bluesoft</span><small>Abrir catálogo oficial para consulta manual ↗</small></span></a></div>
+<div class="field wide"><a class="bluesoft-cosmos-btn" id="bluesoftCosmosLink" href="https://cosmos.bluesoft.com.br/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Bluesoft Cosmos com o EAN preenchido"><span class="bluesoft-cosmos-logo" aria-hidden="true"><span class="bluesoft-cosmos-word"><span class="blue">blue</span><span class="soft">soft</span></span><span class="bluesoft-cosmos-sub">COSMOS</span></span><span class="bluesoft-cosmos-copy"><span>Consultar no Bluesoft Cosmos</span><small>Se não encontrar na Open Food Facts, abra a consulta com o EAN preenchido ↗</small></span></a></div>
 
 <div class="field wide"><label>Link da foto (URL)</label><input id="editProductImage" placeholder="https://..."></div>
 <div class="field wide"><label>Pré-visualização da foto</label><div class="product-photo-wrap hidden" id="productPhotoWrap"><button type="button" class="product-photo-preview" id="productPhotoPreviewBtn" title="Clique para ampliar"><img id="productPhotoPreview" alt="Foto do produto"><span>🔍 Clique na foto para ampliar</span></button><button type="button" class="product-photo-clear" id="clearProductPhotoBtn" aria-label="Remover foto" title="Remover foto">×</button></div><div id="productPhotoEmpty" class="muted">A foto vinculada aparecerá aqui.</div></div>
@@ -518,17 +518,19 @@ function applyCatalogProduct(data){
   $('editProductImage').value=data.imageUrl;updateProductPhotoPreview(data.imageUrl);
  }
 }
-async function lookupCosmosProduct(force=false){
+async function lookupCosmosProduct(force=false,fallbackWindow=null){
  const barcode=$('editProductBarcode').value.replace(/\D/g,'');
+ const cosmosUrl='https://cosmos.bluesoft.com.br/gtins/'+encodeURIComponent(barcode);
+ $('bluesoftCosmosLink').href=validGtin(barcode)?cosmosUrl:'https://cosmos.bluesoft.com.br/';
  if(!validGtin(barcode)){
+  if(fallbackWindow&&!fallbackWindow.closed)fallbackWindow.close();
   if(force){$('cosmosLookupStatus').textContent='Informe um EAN/GTIN válido para consultar.';$('cosmosLookupStatus').className='lookup-status';}
   return;
  }
- if(!force&&barcode===lastCosmosLookupCode)return;
+ if(!force&&barcode===lastCosmosLookupCode){if(fallbackWindow&&!fallbackWindow.closed)fallbackWindow.close();return}
  lastCosmosLookupCode=barcode;
  const sequence=++cosmosLookupSequence, status=$('cosmosLookupStatus'),button=$('retryCosmosLookupBtn');
  button.disabled=true;status.textContent='Consultando primeiro a Open Food Facts...';status.className='lookup-status muted';
- let offFound=false, offError='', cosmosError='';
  try{
   const fields='code,product_name,product_name_pt,product_name_en,generic_name,generic_name_pt,brands,categories,image_front_url,image_front_small_url,image_url,selected_images,images,quantity';
   const response=await fetch('https://world.openfoodfacts.org/api/v3/product/'+encodeURIComponent(barcode)+'?product_type=all&fields='+fields,{headers:{Accept:'application/json'}});
@@ -548,42 +550,38 @@ async function lookupCosmosProduct(force=false){
    const category=(p.categories||'').split(',')[0].trim();
    const imageUrl=imageCandidates.find(v=>typeof v==='string'&&/^https?:\/\//i.test(v))||null;
    if(name||brand||category||imageUrl){
-    offFound=true;applyCatalogProduct({name,brand,category,imageUrl});
+    if(fallbackWindow&&!fallbackWindow.closed)fallbackWindow.close();
+    applyCatalogProduct({name,brand,category,imageUrl});
     status.textContent='Produto encontrado na Open Food Facts. Confira os dados antes de salvar.';
     status.className='lookup-status success';button.disabled=false;
     return;
    }
   }
- }catch(error){offError=error?.message||String(error)}
- if(sequence!==cosmosLookupSequence)return;
- status.textContent=offError?'Open Food Facts indisponível. Tentando o Bluesoft Cosmos...':'EAN não localizado na Open Food Facts. Tentando o Bluesoft Cosmos...';
- try{
-  const {data,error}=await db.functions.invoke('cosmos-public-lookup',{body:{gtin:barcode}});
-  if(sequence!==cosmosLookupSequence)return;
-  if(error)throw error;
-  if(data?.error)throw new Error(data.error);
-  if(data?.found){
-   applyCatalogProduct({name:data.name,brand:data.brand,category:data.category,imageUrl:data.imageUrl});
-   const extras=[];
-   if(data.ncm)extras.push('NCM: '+data.ncm);
-   if(data.brand&&!$('editProductBrand').value)extras.push('Marca sugerida: '+data.brand+' (não cadastrada)');
-   if(data.category&&!$('editProductCategory').value)extras.push('Categoria sugerida: '+data.category+' (não cadastrada)');
-   status.textContent='Produto encontrado no Bluesoft Cosmos. Confira os dados antes de salvar.'+(extras.length?' '+extras.join(' · '):'');
-   status.className='lookup-status success';
-  }else{
-   status.textContent='Produto não localizado na Open Food Facts nem no Bluesoft Cosmos. Você pode preencher o cadastro manualmente.';
-   status.className='lookup-status muted';
-  }
  }catch(error){
-  if(sequence!==cosmosLookupSequence)return;
-  cosmosError=error?.message||String(error);
-  status.textContent='Não foi possível concluir as consultas. '+(offError?'Open Food Facts: '+offError+'. ':'')+'Cosmos: '+cosmosError+'. Você pode continuar o cadastro manualmente.';
-  status.className='lookup-status';
- }finally{
-  if(sequence===cosmosLookupSequence)button.disabled=false;
+  // Se a primeira base estiver indisponível, mantém o fluxo manual pelo Bluesoft.
  }
+ if(sequence!==cosmosLookupSequence){if(fallbackWindow&&!fallbackWindow.closed)fallbackWindow.close();return}
+ status.textContent='Produto não encontrado na Open Food Facts. Abrindo o Bluesoft Cosmos para você validar o acesso antirrobô e copiar a descrição.';
+ status.className='lookup-status muted';
+ if(fallbackWindow&&!fallbackWindow.closed){
+  fallbackWindow.location.href=cosmosUrl;
+ }else{
+  status.textContent='Produto não encontrado na Open Food Facts. Clique em “Consultar no Bluesoft Cosmos” abaixo; o EAN já estará preenchido. Depois valide o acesso antirrobô e copie a descrição.';
+ }
+ button.disabled=false;
 }
-$('retryCosmosLookupBtn').onclick=()=>lookupCosmosProduct(true);
+function startProductLookupFromUserAction(){
+ const barcode=$('editProductBarcode').value.replace(/\D/g,'');
+ const popup=validGtin(barcode)?window.open('about:blank','_blank'):null;
+ lookupCosmosProduct(true,popup);
+}
+$('retryCosmosLookupBtn').onclick=startProductLookupFromUserAction;
+$('editProductBarcode').addEventListener('change',()=>{
+ const barcode=$('editProductBarcode').value.replace(/\D/g,'');
+ $('bluesoftCosmosLink').href=validGtin(barcode)?'https://cosmos.bluesoft.com.br/gtins/'+encodeURIComponent(barcode):'https://cosmos.bluesoft.com.br/';
+ lookupCosmosProduct(true);
+});
+$('editProductBarcode').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();startProductLookupFromUserAction()}});
 $('editProductBarcode').addEventListener('change',()=>lookupCosmosProduct(true));
 $('editProductBarcode').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();lookupCosmosProduct(true)}});
 
