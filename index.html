@@ -1791,6 +1791,57 @@
         return total;
       }, [purchases, month]);
 
+      function imprimirLancamentosTerminandoCartao() {
+        const linhas = (terminandoCartao || []).map(p =>
+          `<tr><td>${String(p.descricao || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}</td><td>${p.index}/${p.parcelas}</td><td style="text-align:right">${showMoney(p.valorParcela)}</td></tr>`
+        ).join('');
+        const janela = window.open('', '_blank');
+        if (!janela) { alert('Permita a abertura de janelas para imprimir.'); return; }
+        janela.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Lançamentos terminando - ${formatMonthLabel(month)}</title><style>body{font:14px Arial,sans-serif;padding:28px;color:#222}h2{margin:0 0 6px}p{color:#666;margin:0 0 20px}table{width:100%;border-collapse:collapse}th,td{padding:10px;border-bottom:1px solid #ddd;text-align:left}th{background:#f3f3f3}.num{text-align:right}.totais{margin-top:20px;padding:12px;background:#f7f3e8;font-weight:bold;display:flex;justify-content:space-between}@media print{body{padding:0}}</style></head><body><h2>Lançamentos terminando</h2><p>Cartão de crédito • Competência ${formatMonthLabel(month)}</p><table><thead><tr><th>Descrição</th><th>Parcela</th><th class="num">Valor</th></tr></thead><tbody>${linhas || '<tr><td colspan="3">Nenhum lançamento</td></tr>'}</tbody></table><div class="totais"><span>Total destes lançamentos</span><span>${showMoney(totalTerminandoCartao)}</span></div><div class="totais"><span>Total das próximas faturas</span><span>${showMoney(totalProximasFaturas)}</span></div><script>window.onload=()=>window.print();<\/script></body></html>`);
+        janela.document.close();
+      }
+
+      function salvarImagemLancamentosTerminandoCartao() {
+        const itens = terminandoCartao || [];
+        const largura = 1100;
+        const altura = 190 + itens.length * 54 + 125;
+        const canvas = document.createElement('canvas');
+        canvas.width = largura;
+        canvas.height = altura;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) { alert('Não foi possível gerar a imagem neste dispositivo.'); return; }
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, largura, altura);
+        ctx.fillStyle = '#991b1b'; ctx.fillRect(0, 0, largura, 12);
+        ctx.fillStyle = '#222222'; ctx.font = 'bold 34px Arial'; ctx.fillText('Lançamentos terminando', 48, 68);
+        ctx.fillStyle = '#666666'; ctx.font = '20px Arial'; ctx.fillText('Cartão de crédito • ' + formatMonthLabel(month), 48, 105);
+        ctx.fillStyle = '#f3f3f3'; ctx.fillRect(40, 135, largura - 80, 42);
+        ctx.fillStyle = '#333333'; ctx.font = 'bold 18px Arial'; ctx.fillText('Descrição', 55, 163); ctx.fillText('Parcela', 770, 163); ctx.textAlign = 'right'; ctx.fillText('Valor', largura - 55, 163); ctx.textAlign = 'left';
+        let y = 212;
+        itens.forEach(p => {
+          ctx.fillStyle = '#222222'; ctx.font = '18px Arial';
+          let desc = String(p.descricao || 'Sem descrição');
+          while (ctx.measureText(desc).width > 680 && desc.length > 8) desc = desc.slice(0, -2);
+          if (desc !== String(p.descricao || 'Sem descrição')) desc += '…';
+          ctx.fillText(desc, 55, y);
+          ctx.fillText(String(p.index) + '/' + String(p.parcelas), 770, y);
+          ctx.textAlign = 'right'; ctx.fillText(showMoney(p.valorParcela), largura - 55, y); ctx.textAlign = 'left';
+          ctx.strokeStyle = '#e5e5e5'; ctx.beginPath(); ctx.moveTo(50, y + 18); ctx.lineTo(largura - 50, y + 18); ctx.stroke();
+          y += 54;
+        });
+        y += 24;
+        ctx.fillStyle = '#f7f3e8'; ctx.fillRect(40, y - 25, largura - 80, 92);
+        ctx.fillStyle = '#333333'; ctx.font = 'bold 19px Arial'; ctx.fillText('Total destes lançamentos: ' + showMoney(totalTerminandoCartao), 58, y + 8);
+        ctx.fillText('Total das próximas faturas: ' + showMoney(totalProximasFaturas), 58, y + 42);
+        canvas.toBlob(blob => {
+          if (!blob) { alert('Não foi possível gerar a imagem.'); return; }
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url; link.download = 'lancamentos-terminando-' + month + '.png';
+          document.body.appendChild(link); link.click(); link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+        }, 'image/png');
+      }
+
       const totalFaturasRestantes = useMemo(() => {
         let total = 0;
         purchases.forEach(p => {
@@ -7080,7 +7131,11 @@
                 
                 terminandoCartao.length > 0 && h('div', { className: 'warning-box' }, 
                   h('div', { className: 'warning-box-title' }, h(Bell, { size: 16 }), `Atenção: ${terminandoCartao.length} lançamento(s) terminando`),
-                  h('button', { type: 'button', className: 'action-btn', style: { marginTop: 8, fontSize: 12 }, onClick: () => setMostrarLancamentosTerminando(v => !v) }, mostrarLancamentosTerminando ? 'Ocultar lançamentos terminando' : 'Exibir lançamentos terminando'),
+                  h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 9 } },
+                    h('button', { type: 'button', className: 'action-btn', style: { fontSize: 12, padding: '6px 10px' }, onClick: imprimirLancamentosTerminandoCartao }, h(Printer, { size: 14 }), ' Imprimir'),
+                    h('button', { type: 'button', className: 'action-btn', style: { fontSize: 12, padding: '6px 10px' }, onClick: salvarImagemLancamentosTerminandoCartao }, h(Image, { size: 14 }), ' Salvar imagem'),
+                    h('button', { type: 'button', className: 'action-btn', style: { fontSize: 12, padding: '6px 10px' }, onClick: () => setMostrarLancamentosTerminando(v => !v) }, mostrarLancamentosTerminando ? 'Ocultar lançamentos' : 'Exibir lançamentos')
+                  ),
                   mostrarLancamentosTerminando && h('ul', null, terminandoCartao.map(p => h('li', { key: `term-cartao-${p.id}` }, `${p.descricao} - Parcela ${p.index}/${p.parcelas} (${showMoney(p.valorParcela)})`))), 
                   h('div', { style: { marginTop: '12px', padding: '8px 12px', background: '#FDE68A', borderRadius: '5px', fontWeight: 'bold', color: '#92400E', fontSize: '14px', display: 'flex', flexDirection: 'column', gap: '6px', border: '1px solid #D97706' } },
                     h('div', { style: { display: 'flex', justifyContent: 'space-between' } }, h('span', null, "Total destes lançamentos:"), h('span', null, showMoney(totalTerminandoCartao))),
