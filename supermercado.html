@@ -643,6 +643,7 @@ $('saveProductBtn').onclick=async()=>{
  if(!category){$('productEditorMsg').textContent='Informe a categoria do produto.';$('editProductCategory').focus();return}
  const sourceImageUrl=$('editProductImage').value.trim()||null;
  const data={user_id:user.id,name,barcode,brand,category,image_url:null,image_source_url:sourceImageUrl};
+ let imageWarning='';
  $('saveProductBtn').disabled=true;
  $('productEditorMsg').textContent='Verificando se o produto já está cadastrado...';
  try{
@@ -674,11 +675,18 @@ $('saveProductBtn').onclick=async()=>{
     storedImageUrl=existingProduct.image_url;
    }else{
     $('productEditorMsg').textContent='Copiando a imagem para o armazenamento do FoundMyApp...';
-    const imageResult=await db.functions.invoke('product-image-store',{body:{imageUrl:sourceImageUrl}});
-    if(imageResult.error)throw new Error(imageResult.error.message||'Falha ao copiar a imagem.');
-    if(imageResult.data?.error)throw new Error(imageResult.data.error);
-    if(!imageResult.data?.imageUrl)throw new Error('O armazenamento não retornou o endereço da imagem.');
-    storedImageUrl=imageResult.data.imageUrl;
+    try{
+     const imageResult=await db.functions.invoke('product-image-store',{body:{imageUrl:sourceImageUrl}});
+     if(imageResult.error)throw new Error(imageResult.error.message||'Falha ao copiar a imagem.');
+     if(imageResult.data?.error)throw new Error(imageResult.data.error);
+     if(!imageResult.data?.imageUrl)throw new Error('O armazenamento não retornou o endereço da imagem.');
+     storedImageUrl=imageResult.data.imageUrl;
+    }catch(imageError){
+     // A indisponibilidade do Storage não deve impedir o cadastro do produto.
+     storedImageUrl=sourceImageUrl;
+     imageWarning=' O produto foi salvo, mas a foto permaneceu vinculada pelo endereço original porque não foi possível copiá-la para o armazenamento.';
+     console.warn('Não foi possível copiar a imagem do produto:',imageError);
+    }
    }
   }
   data.image_url=storedImageUrl;
@@ -696,7 +704,7 @@ $('saveProductBtn').onclick=async()=>{
   $('productEditorOverlay').classList.add('hidden');
   $('productEditorTitle').textContent='Cadastrar produto';
   $('saveProductBtn').textContent='Cadastrar produto';
-  $('productEditorMsg').textContent=wasEditing?'Produto atualizado com sucesso!':'Produto cadastrado com sucesso!';
+  $('productEditorMsg').textContent=(wasEditing?'Produto atualizado com sucesso!':'Produto cadastrado com sucesso!')+imageWarning;
  }catch(error){
   $('productEditorMsg').textContent='Não foi possível verificar/salvar o produto: '+(error.message||error);
  }finally{
