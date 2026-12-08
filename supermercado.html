@@ -582,8 +582,6 @@ $('editProductBarcode').addEventListener('change',()=>{
  lookupCosmosProduct(true);
 });
 $('editProductBarcode').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();startProductLookupFromUserAction()}});
-$('editProductBarcode').addEventListener('change',()=>lookupCosmosProduct(true));
-$('editProductBarcode').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();lookupCosmosProduct(true)}});
 
 
 $('productPhotoPreviewBtn').onclick=openProductImageZoom;
