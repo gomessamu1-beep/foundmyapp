@@ -4985,20 +4985,22 @@
         setBatchBaixaModal({ open: false, bancoId: "", dataBaixa: currentDate(), tipoMovimentacaoId: "" });
       }
 
-      async function removerLancamentoContabilBaixaPagar(tituloId) {
-        // A exclusão é localizada pelo ID do título, sem depender do objeto estar carregado no estado do React.
+      async function removerLancamentoContabilBaixaPagar(tituloId, dataBaixaOcorrencia = null) {
+        // Em despesas recorrentes, limita a exclusão contábil à data da ocorrência estornada.
         const idTitulo = String(tituloId || "");
         if (!idTitulo) throw new Error("Não foi possível identificar o título do Contas a Pagar para excluir a baixa contábil.");
         const userId = session?.user?.id;
         if (!userId || !supabaseClient) throw new Error("Não foi possível acessar a contabilidade. Faça login novamente.");
 
-        const origensBaixa = ["CONTAS_PAGAR", "CONCILIACAO BANCARIA"];
-        const { data: vinculados, error: erroBusca } = await supabaseClient
+        const origensBaixa = ["CONTAS_PAGAR", "CONCILIACAO BANCARIA", "CONTAS_PAGAR_CARTAO"];
+        let consultaVinculados = supabaseClient
           .from("contabilidade_lancamentos")
           .select("id")
           .eq("user_id", userId)
           .in("origem", origensBaixa)
           .eq("origem_id", idTitulo);
+        if (dataBaixaOcorrencia) consultaVinculados = consultaVinculados.eq("data_lancamento", dataBaixaOcorrencia);
+        const { data: vinculados, error: erroBusca } = await consultaVinculados;
         if (erroBusca) throw erroBusca;
 
         const idsContabeis = (vinculados || []).map(x => x.id);
@@ -5010,22 +5012,26 @@
             .in("lancamento_id", idsContabeis);
           if (erroItens) throw erroItens;
 
-          const { error: erroCabecalhos } = await supabaseClient
+          let exclusaoCabecalhos = supabaseClient
             .from("contabilidade_lancamentos")
             .delete()
             .eq("user_id", userId)
             .in("origem", origensBaixa)
             .eq("origem_id", idTitulo);
+          if (dataBaixaOcorrencia) exclusaoCabecalhos = exclusaoCabecalhos.eq("data_lancamento", dataBaixaOcorrencia);
+          const { error: erroCabecalhos } = await exclusaoCabecalhos;
           if (erroCabecalhos) throw erroCabecalhos;
         }
 
         // Confirma cabeçalhos e partidas diretamente no banco antes de permitir a reabertura.
-        const { data: cabecalhosRestantes, error: erroConferenciaCab } = await supabaseClient
+        let conferenciaCabecalhos = supabaseClient
           .from("contabilidade_lancamentos")
           .select("id")
           .eq("user_id", userId)
           .in("origem", origensBaixa)
           .eq("origem_id", idTitulo);
+        if (dataBaixaOcorrencia) conferenciaCabecalhos = conferenciaCabecalhos.eq("data_lancamento", dataBaixaOcorrencia);
+        const { data: cabecalhosRestantes, error: erroConferenciaCab } = await conferenciaCabecalhos;
         if (erroConferenciaCab) throw erroConferenciaCab;
 
         // Não consulta a tabela de partidas quando não há cabeçalhos vinculados.
@@ -5051,9 +5057,11 @@
         });
       }
 
-      async function executarEstornoBaixa(type, id, dataBaixa) {
+      async function executarEstornoBaixa(type, id, dataBaixa, occurrenceNumber = null) {
         if (dataBaixa && (isDiaFechado(dataBaixa) || isMesFechado(dataBaixa.substring(0, 7)))) return alert("Dia ou mês bloqueado.");
         const itemPagar = type === "pagar" ? contasPagar.find(p => String(p.id) === String(id)) : null;
+        const estornoRecorrente = type === "pagar" && !!itemPagar?.recorrente && occurrenceNumber != null;
+        const numeroOcorrenciaEstorno = estornoRecorrente ? String(Number(occurrenceNumber)) : null;
         if (itemPagar && itemPagar.formaBaixa === "CARTAO") {
           const compra = purchases.find(x => String(x.id) === String(itemPagar.compraCartaoId));
           const competencia = compra && compra.inicio;
@@ -5078,12 +5086,20 @@
         else if (type === "receber") { const item = contasReceber.find(p => p.id === id); transId = item && item.transferenciaId; }
 
         try {
-          if (type === "pagar") await removerLancamentoContabilBaixaPagar(id);
+          if (type === "pagar") await removerLancamentoContabilBaixaPagar(id, estornoRecorrente ? dataBaixa : null);
 
-          // Persiste a reabertura diretamente e aguarda o Supabase confirmar antes de atualizar a tela.
-          const reabrir = prev => prev.map(p => (String(p.id) === String(id) || (transId && p.transferenciaId === transId))
-            ? { ...p, status: "Em aberto", bancoBaixaId: null, dataBaixa: null, tipoPagamentoId: null, tipoPagamentoDescricao: null, tipoRecebimentoId: null, tipoRecebimentoDescricao: null, formaBaixa: null }
-            : p);
+          // Em recorrências, limpa somente os dados de baixa da ocorrência escolhida.
+          const reabrir = prev => prev.map(p => {
+            if (String(p.id) !== String(id) && !(transId && p.transferenciaId === transId)) return p;
+            if (estornoRecorrente && String(p.id) === String(id)) {
+              const ajustes = { ...(p.ajustesParcelas || {}) };
+              const ajusteAtual = { ...(ajustes[numeroOcorrenciaEstorno] || {}) };
+              ["status","bancoBaixaId","dataBaixa","tipoPagamentoId","tipoPagamentoDescricao","tipoRecebimentoId","tipoRecebimentoDescricao","formaBaixa","acrescimoBaixa","descontoBaixa","valorPagoBaixa"].forEach(chave => delete ajusteAtual[chave]);
+              ajustes[numeroOcorrenciaEstorno] = ajusteAtual;
+              return { ...p, ajustesParcelas: ajustes };
+            }
+            return { ...p, status: "Em aberto", bancoBaixaId: null, dataBaixa: null, tipoPagamentoId: null, tipoPagamentoDescricao: null, tipoRecebimentoId: null, tipoRecebimentoDescricao: null, formaBaixa: null };
+          });
           const novoPagar = type === "pagar" || transId ? reabrir(contasPagar) : contasPagar;
           const novoReceber = type === "receber" || transId ? reabrir(contasReceber) : contasReceber;
           const { error: erroSalvarEstorno } = await supabaseClient.from("app_data").upsert({
@@ -7391,7 +7407,7 @@
                       h('td', { style: { whiteSpace: 'nowrap', fontWeight: isBaixado ? 600 : 400, color: isBaixado ? 'var(--ink)' : 'var(--ink-soft)' } }, isBaixado ? (p.formaBaixa === 'CARTAO' ? 'Cartão de crédito' : (bancoBaixa?.nome || bancoBaixa?.name || 'Banco não identificado')) : '-'),
                       h('td', { className: 'right num' }, showMoney(p.valorParcela)), h('td', { className: 'right num' }, showMoney(p.recorrente ? p.valorParcela : p.total)),
                       h('td', { className: 'center' }, h('div', { style: { display: 'flex', gap: '6px', justifyContent: 'center' } }, 
-                        !isBaixado && !isPrevia && !valorPendente ? h('button', { type: 'button', className: 'primary', style: { padding: '4px' }, onClick: () => setBaixaModal({ open: true, type: 'pagar', id: p.id, numeroOcorrencia: p.recorrente ? Number(p.index || 1) : null, bancoId: contasBancarias[0]?.id || "", dataBaixa: currentDate(), tipoMovimentacaoId: "", acrescimo: Number(p.acrescimo || 0) ? Number(p.acrescimo).toFixed(2).replace('.', ',') : "", desconto: Number(p.desconto || 0) ? Number(p.desconto).toFixed(2).replace('.', ',') : "" }), title: 'Baixar Lançamento' }, h(CheckCircle, { size: 14 })) : isPrevia ? h('span',{style:{fontSize:10,color:'#92400E',fontWeight:600}},'Não baixável') : h('button', { type: 'button', className: 'danger', style: { padding: '4px' }, onClick: () => executarEstornoBaixa('pagar', p.id, p.dataBaixa), title: 'Estornar Baixa' }, h(ArrowLeft, { size: 14 })),
+                        !isBaixado && !isPrevia && !valorPendente ? h('button', { type: 'button', className: 'primary', style: { padding: '4px' }, onClick: () => setBaixaModal({ open: true, type: 'pagar', id: p.id, numeroOcorrencia: p.recorrente ? Number(p.index || 1) : null, bancoId: contasBancarias[0]?.id || "", dataBaixa: currentDate(), tipoMovimentacaoId: "", acrescimo: Number(p.acrescimo || 0) ? Number(p.acrescimo).toFixed(2).replace('.', ',') : "", desconto: Number(p.desconto || 0) ? Number(p.desconto).toFixed(2).replace('.', ',') : "" }), title: 'Baixar Lançamento' }, h(CheckCircle, { size: 14 })) : isPrevia ? h('span',{style:{fontSize:10,color:'#92400E',fontWeight:600}},'Não baixável') : h('button', { type: 'button', className: 'danger', style: { padding: '4px' }, onClick: () => executarEstornoBaixa('pagar', p.id, p.dataBaixa, p.recorrente ? p.index : null), title: 'Estornar Baixa' }, h(ArrowLeft, { size: 14 })),
                         !isBaixado && !isPrevia && !valorPendente && h('button',{type:'button',className:'action-btn',style:{padding:'4px'},onClick:()=>{const tp=tiposMovimentacao.find(t=>t.tipo==='PAGAMENTO'&&t.ativo&&t.exige_cartao);if(!tp)return alert('Cadastre um tipo de pagamento com a opção Exige cartão de crédito.');setBaixaModal({open:true,type:'pagar',id:p.id,bancoId:'',dataBaixa:currentDate(),tipoMovimentacaoId:tp.id,acrescimo:'',desconto:''});},title:'Pagar com cartão'},h(CreditCard,{size:14})), 
                         !isBaixado && h('button', { type: 'button', className: 'action-btn', onClick: () => { setEditingId(p.id); setDescricao(p.descricao); setObservacao(p.observacao || ''); setValorTotal(Number(p.valorBase ?? (p.total - Number(p.acrescimo || 0) + Number(p.desconto || 0))).toFixed(2).replace('.', ',')); setValorParcelaInput(Number(p.valorParcelaBase ?? (p.valorParcela - (Number(p.acrescimo || 0) - Number(p.desconto || 0)) / Math.max(1, Number(p.parcelas || 1)))).toFixed(2).replace('.', ',')); setAcrescimoInput(Number(p.acrescimo || 0) ? Number(p.acrescimo).toFixed(2).replace('.', ',') : ''); setDescontoInput(Number(p.desconto || 0) ? Number(p.desconto).toFixed(2).replace('.', ',') : ''); setDataLancamento(p.dataCompra || currentDate()); setDataVencimento(p.dataVencimento || ''); setFaturaMes(p.inicio || month); setParcelas(p.parcelas.toString()); setParcelaAtual((p.parcelaInicial || 1).toString()); setCategoriaId(p.categoriaId || ''); setSubcategoriaId(p.subcategoriaId || ''); setIsRecorrente(!!p.recorrente); setRecorrenteValorEmAberto(!!p.valorEmAbertoMensal); setEditingRecurringOccurrence(p.recorrente && p.valorEmAbertoMensal ? { competencia: month, numero: Number(p.index || 1) } : null); setLancamentoTab('pagar'); setModalOpen(true); }, title: 'Editar' }, h(Pencil, { size: 14 })), 
                         h('button', { type: 'button', className: 'action-btn', onClick: () => { setEditingId(null); setDescricao(p.descricao); setObservacao(p.observacao || ''); setValorTotal(Number(p.valorBase ?? (p.total - Number(p.acrescimo || 0) + Number(p.desconto || 0))).toFixed(2).replace('.', ',')); setValorParcelaInput(Number(p.valorParcelaBase ?? ((p.recorrente ? p.valorParcela : p.total) - (Number(p.acrescimo || 0) - Number(p.desconto || 0)) / Math.max(1, Number(p.parcelas || 1)))).toFixed(2).replace('.', ',')); setAcrescimoInput(Number(p.acrescimo || 0) ? Number(p.acrescimo).toFixed(2).replace('.', ',') : ''); setDescontoInput(Number(p.desconto || 0) ? Number(p.desconto).toFixed(2).replace('.', ',') : ''); setDataLancamento(p.dataCompra || currentDate()); setDataVencimento(p.dataVencimento || ''); setFaturaMes(p.inicio || month); setParcelas(p.parcelas.toString()); setParcelaAtual((p.parcelaInicial || 1).toString()); setCategoriaId(p.categoriaId || ''); setSubcategoriaId(p.subcategoriaId || ''); setIsRecorrente(!!p.recorrente); setLancamentoTab('pagar'); setModalOpen(true); }, title: 'Duplicar' }, h(Copy, { size: 14 })),
