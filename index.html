@@ -2865,6 +2865,20 @@
         });
       }
 
+      function itemPDFClassificado(r) {
+        return !!r && !r.duplicado && Number(r.valor || 0) > 0 &&
+          !!r.cartao?.id && !!r.categoria?.id &&
+          (!!r.subcategoria?.id || !!r.categoria?.isTransferencia);
+      }
+
+      function selecionarClassificadosPDF() {
+        setPdfPreview(prev => prev.map(r => ({
+          ...r,
+          selecionado: itemPDFClassificado(r)
+        })));
+        setPdfError("");
+      }
+
       function toggleSelecionarTodosPDF() {
         setPdfPreview(prev => {
           const selecionaveis = prev.filter(r => !r.duplicado);
@@ -8428,10 +8442,15 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
                   style: { width: '100%', boxSizing: 'border-box', padding: '9px 11px', border: '1px solid var(--line)', borderRadius: 6, fontSize: 13 }
                 })
               ),
-              h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8, padding: '8px 10px', background: '#FAF8F2', border: '1px solid var(--line)', borderRadius: 6 } },
-                h('span', { style: { fontSize: 12, color: 'var(--ink-soft)' } }, 'Os lançamentos já cadastrados ficam desmarcados automaticamente.'),
-                h('button', { type: 'button', className: 'action-btn', onClick: toggleSelecionarTodosPDF },
-                  pdfPreview.filter(r => !r.duplicado).length > 0 && pdfPreview.filter(r => !r.duplicado).every(r => r.selecionado) ? 'Desmarcar todos' : 'Marcar todos'
+              h('div', { style: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8, padding: '8px 10px', background: '#FAF8F2', border: '1px solid var(--line)', borderRadius: 6 } },
+                h('span', { style: { fontSize: 12, color: 'var(--ink-soft)' } }, 'Você pode selecionar manualmente ou preencher automaticamente a seleção com os lançamentos já classificados.'),
+                h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 6 } },
+                  h('button', { type: 'button', className: 'action-btn', onClick: selecionarClassificadosPDF, title: 'Selecionar somente os lançamentos com cartão, categoria e subcategoria preenchidos' },
+                    'Selecionar classificados (' + pdfPreview.filter(itemPDFClassificado).length + ')'
+                  ),
+                  h('button', { type: 'button', className: 'action-btn', onClick: toggleSelecionarTodosPDF },
+                    pdfPreview.filter(r => !r.duplicado).length > 0 && pdfPreview.filter(r => !r.duplicado).every(r => r.selecionado) ? 'Desmarcar todos' : 'Marcar todos'
+                  )
                 )
               ),
               h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8 } },
@@ -8462,7 +8481,7 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
               h('div', { style: { marginTop: 10, padding: 10, background: '#FAF8F2', fontSize: 12 } }, 'Valor Parcela = valor do PDF. Valor Total = Valor Parcela × Total de Parcelas.'),
               h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 } },
                 h('button', { type: 'button', className: 'action-btn', onClick: () => { setPdfPreview([]); setPdfError(''); } }, 'Limpar'),
-                h('button', { type: 'button', className: 'primary', onClick: confirmarImportacaoPDF, disabled: pdfImportando || pdfPreview.some(r => r.selecionado && !r.duplicado && isFaturaFechada(String(r.competencia || '').slice(0, 7))) }, 'Importar lançamentos novos')
+                h('button', { type: 'button', className: 'primary', onClick: confirmarImportacaoPDF, disabled: pdfImportando || pdfPreview.some(r => r.selecionado && !r.duplicado && isFaturaFechada(String(r.competencia || '').slice(0, 7))) }, 'Lançar selecionados (' + pdfPreview.filter(r => r.selecionado && !r.duplicado).length + ')')
               )
             )
             )
