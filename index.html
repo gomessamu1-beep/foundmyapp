@@ -5197,7 +5197,15 @@
         const dataBase = String(conta.dataSaldoInicial || "0000-00-00");
         const dentroDoPeriodoAnterior = data => !!data && data > dataBase && (!dataLimiteExclusiva || data < dataLimiteExclusiva);
         let saldo = Number(conta.saldoInicial || 0);
-        (contasPagar || []).forEach(p => { if (p.status === "Baixado" && String(p.bancoBaixaId) === String(conta.id) && dentroDoPeriodoAnterior(p.dataBaixa)) saldo -= Number(p.valorParcela || p.total || 0); });
+        (contasPagar || []).forEach(p => {
+          if (p.recorrente) {
+            Object.entries(p.ajustesParcelas || {}).forEach(([numero, ajuste]) => {
+              if (ajuste?.status === "Baixado" && String(ajuste.bancoBaixaId) === String(conta.id) && dentroDoPeriodoAnterior(ajuste.dataBaixa)) saldo -= Number(ajuste.valorParcela ?? p.valorParcela ?? p.total ?? 0);
+            });
+          } else if (p.status === "Baixado" && String(p.bancoBaixaId) === String(conta.id) && dentroDoPeriodoAnterior(p.dataBaixa)) {
+            saldo -= Number(p.valorParcela || p.total || 0);
+          }
+        });
         (contasReceber || []).forEach(r => { if (r.status === "Baixado" && String(r.bancoBaixaId) === String(conta.id) && dentroDoPeriodoAnterior(r.dataBaixa)) saldo += Number(r.valorParcela || r.total || 0); });
         Object.entries(faturasBaixadas || {}).forEach(([comp, baixa]) => {
           if (!baixa || baixa.status !== "Baixado" || String(baixa.bancoId) !== String(conta.id) || !dentroDoPeriodoAnterior(baixa.dataBaixa)) return;
@@ -5214,7 +5222,18 @@
 
       const movimentacoesConciliacao = useMemo(() => {
         if (!concilExibido || !concilContaId) return []; const lista = [];
-        contasPagar.forEach(p => { if (p.status === "Baixado" && p.bancoBaixaId === concilContaId && p.dataBaixa) { if (p.dataBaixa >= concilDataIni && p.dataBaixa <= concilDataFim) lista.push({ id: p.id, tipoOrigem: 'pagar', itemRef: p, data: p.dataBaixa, descricao: p.descricao, observacao: p.observacao, tipo: "Débito", valorDebito: p.recorrente ? p.valorParcela : (p.valorParcela || p.total), valorCredito: 0 }); } });
+        contasPagar.forEach(p => {
+          if (p.recorrente) {
+            Object.entries(p.ajustesParcelas || {}).forEach(([numero, ajuste]) => {
+              if (ajuste?.status !== "Baixado" || String(ajuste.bancoBaixaId) !== String(concilContaId) || !ajuste.dataBaixa) return;
+              if (ajuste.dataBaixa < concilDataIni || ajuste.dataBaixa > concilDataFim) return;
+              const itemRef = { ...p, ...ajuste, id:p.id, recorrente:true, index:Number(numero), valorParcela:Number(ajuste.valorParcela ?? p.valorParcela ?? p.total ?? 0) };
+              lista.push({ id:String(p.id) + "-rec-" + String(numero), tipoOrigem:"pagar", occurrenceNumber:Number(numero), itemRef, data:ajuste.dataBaixa, descricao:p.descricao, observacao:ajuste.observacao ?? p.observacao, tipo:"Débito", valorDebito:itemRef.valorParcela, valorCredito:0 });
+            });
+          } else if (p.status === "Baixado" && String(p.bancoBaixaId) === String(concilContaId) && p.dataBaixa) {
+            if (p.dataBaixa >= concilDataIni && p.dataBaixa <= concilDataFim) lista.push({ id:p.id, tipoOrigem:"pagar", itemRef:p, data:p.dataBaixa, descricao:p.descricao, observacao:p.observacao, tipo:"Débito", valorDebito:Number(p.valorParcela || p.total || 0), valorCredito:0 });
+          }
+        });
         contasReceber.forEach(r => { if (r.status === "Baixado" && r.bancoBaixaId === concilContaId && r.dataBaixa) { if (r.dataBaixa >= concilDataIni && r.dataBaixa <= concilDataFim) lista.push({ id: r.id, tipoOrigem: 'receber', itemRef: r, data: r.dataBaixa, descricao: r.descricao, observacao: r.observacao, tipo: "Crédito", valorDebito: 0, valorCredito: r.recorrente ? r.valorParcela : (r.valorParcela || r.total) }); } });
         Object.entries(faturasBaixadas).forEach(([comp, baixa]) => {
           if (baixa && baixa.status === 'Baixado' && baixa.bancoId === concilContaId && baixa.dataBaixa) {
@@ -8370,7 +8389,7 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
                   return h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 20 } },
                       isDireto 
                       ? h('button', { type: 'button', className: 'danger', onClick: () => { setDeleteModal({ open: true, type: concilEditModal.item.tipoOrigem, id: concilEditModal.item.itemRef.id, purchase: concilEditModal.item.itemRef, title: 'Excluir Lançamento Direto', message: 'Este é um lançamento direto e será permanentemente apagado. Deseja excluir?', option: 'all' }); setConcilEditModal({ open: false, item: null }); } }, h(Trash2, { size: 14 }), " Excluir") 
-                      : h('button', { type: 'button', className: 'danger', onClick: () => { const tipo = concilEditModal.item.tipoOrigem; const id = concilEditModal.item.itemRef.id; const dataBaixa = concilEditModal.item.itemRef.dataBaixa; setConcilEditModal({ open: false, item: null }); executarEstornoBaixa(tipo, id, dataBaixa); } }, "Estornar Baixa"),
+                      : h('button', { type: 'button', className: 'danger', onClick: () => { const tipo = concilEditModal.item.tipoOrigem; const id = concilEditModal.item.itemRef.id; const dataBaixa = concilEditModal.item.itemRef.dataBaixa; const occurrenceNumber = concilEditModal.item.occurrenceNumber ?? null; setConcilEditModal({ open: false, item: null }); executarEstornoBaixa(tipo, id, dataBaixa, occurrenceNumber); } }, "Estornar Baixa"),
                       
                       h('div', { style: { display: 'flex', gap: 8 } }, 
                           h('button', { type: 'button', className: 'action-btn', onClick: () => setConcilEditModal({ open: false, item: null }) }, "Cancelar"), 
