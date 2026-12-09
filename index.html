@@ -8411,6 +8411,11 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
             pdfError && h('div', { style: { color: 'var(--red)', background: '#FEE2E2', padding: 10, marginBottom: 10, whiteSpace: 'pre-line' } }, pdfError),
             pdfPreview.length > 0 && h('div', null,
               h('div', { style: { fontWeight: 'bold', marginBottom: 8 } }, pdfPreview.length + ' lançamento(s) identificados. Novos: ' + pdfPreview.filter(r => !r.duplicado).length + ' | Já lançados: ' + pdfPreview.filter(r => r.duplicado).length),
+              h('div', { style: { display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8, marginBottom: 12, padding: '9px 10px', background: '#FAF8F2', border: '1px solid var(--line)', borderRadius: 6 } },
+                h('button', { type: 'button', className: 'action-btn', onClick: () => { setPdfPreview([]); setPdfError(''); } }, 'Limpar'),
+                h('button', { type: 'button', className: 'action-btn', onClick: () => confirmarImportacaoPDF(true), disabled: pdfImportando || !pdfPreview.some(itemPDFClassificado) || pdfPreview.some(r => itemPDFClassificado(r) && isFaturaFechada(String(r.competencia || '').slice(0, 7))), title: 'Lançar diretamente todos os lançamentos com cartão, categoria e subcategoria preenchidos' }, 'Lançar classificados (' + pdfPreview.filter(itemPDFClassificado).length + ')'),
+                h('button', { type: 'button', className: 'primary', onClick: confirmarImportacaoPDF, disabled: pdfImportando || pdfPreview.some(r => r.selecionado && !r.duplicado && isFaturaFechada(String(r.competencia || '').slice(0, 7))) }, 'Lançar selecionados (' + pdfPreview.filter(r => r.selecionado && !r.duplicado).length + ')')
+              ),
               (() => {
                 const somaLancamentosPDF = pdfPreview.reduce((soma, item) => soma + (Number(item && item.valor) || 0), 0);
                 const diferencaTotalPDF = pdfTotalFatura == null ? null : Math.round((somaLancamentosPDF - Number(pdfTotalFatura)) * 100) / 100;
@@ -8481,11 +8486,7 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
                 ))
               ),
               h('div', { style: { marginTop: 10, padding: 10, background: '#FAF8F2', fontSize: 12 } }, 'Valor Parcela = valor do PDF. Valor Total = Valor Parcela × Total de Parcelas.'),
-              h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 } },
-                h('button', { type: 'button', className: 'action-btn', onClick: () => { setPdfPreview([]); setPdfError(''); } }, 'Limpar'),
-                h('button', { type: 'button', className: 'action-btn', onClick: () => confirmarImportacaoPDF(true), disabled: pdfImportando || !pdfPreview.some(itemPDFClassificado) || pdfPreview.some(r => itemPDFClassificado(r) && isFaturaFechada(String(r.competencia || '').slice(0, 7))), title: 'Lançar diretamente todos os lançamentos com cartão, categoria e subcategoria preenchidos' }, 'Lançar classificados (' + pdfPreview.filter(itemPDFClassificado).length + ')'),
-                h('button', { type: 'button', className: 'primary', onClick: confirmarImportacaoPDF, disabled: pdfImportando || pdfPreview.some(r => r.selecionado && !r.duplicado && isFaturaFechada(String(r.competencia || '').slice(0, 7))) }, 'Lançar selecionados (' + pdfPreview.filter(r => r.selecionado && !r.duplicado).length + ')')
-              )
+
             )
             )
           ),
