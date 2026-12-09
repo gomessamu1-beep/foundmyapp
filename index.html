@@ -3883,9 +3883,11 @@
         alert("1 lançamento importado com sucesso.");
       }
 
-          function confirmarImportacaoPDF() {
+          function confirmarImportacaoPDF(somenteClassificados = false) {
         if (pdfImportando) return;
-        const selecionados = (pdfPreview || []).filter(r => r.selecionado && !r.duplicado);
+        const selecionados = (pdfPreview || []).filter(r =>
+          somenteClassificados ? itemPDFClassificado(r) : (r.selecionado && !r.duplicado)
+        );
         const novos = selecionados.filter(r => Number(r.valor || 0) > 0);
         const estornosSelecionados = selecionados.length - novos.length;
 
@@ -8481,6 +8483,7 @@ const money = v => valoresOcultos ? "••••••" : formatBRL(Number(v ||
               h('div', { style: { marginTop: 10, padding: 10, background: '#FAF8F2', fontSize: 12 } }, 'Valor Parcela = valor do PDF. Valor Total = Valor Parcela × Total de Parcelas.'),
               h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 } },
                 h('button', { type: 'button', className: 'action-btn', onClick: () => { setPdfPreview([]); setPdfError(''); } }, 'Limpar'),
+                h('button', { type: 'button', className: 'action-btn', onClick: () => confirmarImportacaoPDF(true), disabled: pdfImportando || !pdfPreview.some(itemPDFClassificado) || pdfPreview.some(r => itemPDFClassificado(r) && isFaturaFechada(String(r.competencia || '').slice(0, 7))), title: 'Lançar diretamente todos os lançamentos com cartão, categoria e subcategoria preenchidos' }, 'Lançar classificados (' + pdfPreview.filter(itemPDFClassificado).length + ')'),
                 h('button', { type: 'button', className: 'primary', onClick: confirmarImportacaoPDF, disabled: pdfImportando || pdfPreview.some(r => r.selecionado && !r.duplicado && isFaturaFechada(String(r.competencia || '').slice(0, 7))) }, 'Lançar selecionados (' + pdfPreview.filter(r => r.selecionado && !r.duplicado).length + ')')
               )
             )
