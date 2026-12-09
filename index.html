@@ -7399,9 +7399,14 @@
                 batchPagarIds.length > 0 && (() => {
                   const selecionados = contasPagarConsulta.filter(p => batchPagarIds.includes(p.id));
                   const numero = v => Number(String(v ?? 0).replace(',', '.')) || 0;
-                  const valorLiquido = selecionados.reduce((s,p) => s + numero(p.valorParcela), 0);
                   const totalAcrescimos = selecionados.reduce((s,p) => s + numero(p.acrescimo), 0);
                   const totalDescontos = selecionados.reduce((s,p) => s + numero(p.desconto), 0);
+                  const valorLiquido = selecionados.reduce((s,p) => {
+                    const acrescimo = numero(p.acrescimo), desconto = numero(p.desconto);
+                    const baseSalva = p.valorParcelaBase ?? p.valorBase;
+                    const valorEfetivo = numero(p.valorParcela ?? p.total);
+                    return s + Math.max(0, baseSalva != null ? numero(baseSalva) : valorEfetivo - acrescimo + desconto);
+                  }, 0);
                   const valorTotalSelecionado = valorLiquido + totalAcrescimos - totalDescontos;
                   const resumoItem = (titulo, valor) => h('div', { style:{padding:'8px 10px',background:'var(--surface, #fff)',border:'1px solid var(--line)',borderRadius:6,minWidth:0} }, h('div',{style:{fontSize:11,color:'var(--ink-soft)',marginBottom:3}},titulo), h('strong',{className:'num',style:{fontSize:14,whiteSpace:'nowrap'}},showMoney(valor)));
                   return h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(135px,1fr))',gap:8,margin:'8px 0 12px',padding:10,background:'var(--paper)',border:'1px solid var(--line)',borderRadius:7}},
