@@ -7134,13 +7134,38 @@
                   h('button', { type: 'button', className: `action-btn ${categoriaTipoTab === 'receita' ? 'active' : ''}`, onClick: () => { setCategoriaTipoTab('receita'); setCategoriasSelecionadas([]); } }, "🟢 Receitas")
                 ),
                 h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
-                  h('button', { type: 'button', className: 'primary', onClick: () => setCategoriaIncluirAberto(v => !v) }, h(Plus, { size: 15 }), " Incluir"),
+                  h('button', { type: 'button', className: 'primary', onClick: () => { setNovaCategoriaNome(""); setNovaCategoriaIsTransferencia(false); setNovaCategoriaContaContabilId(""); setCategoriaIncluirAberto(true); } }, h(Plus, { size: 15 }), " Incluir"),
                   h('button', { type: 'button', className: 'action-btn delete', disabled: categoriasSelecionadas.length === 0, onClick: () => { if (!categoriasSelecionadas.length) return; if (window.confirm("Deseja excluir " + categoriasSelecionadas.length + " categoria(s) selecionada(s)?")) { updateCategorias(prev => prev.filter(cat => !categoriasSelecionadas.includes(cat.id))); setCategoriasSelecionadas([]); } } }, h(Trash2, { size: 15 }), " Excluir"),
                   h('button', { type: 'button', className: 'action-btn', onClick: () => { setCategoriaConsultarAberto(v => !v); setCategoriaConsultaBusca(""); } }, h(Search, { size: 15 }), " Consultar")
                 )
               ),
               categoriaConsultarAberto && h('div', { style: { marginBottom: 14, display: 'flex', gap: 8, alignItems: 'center' } }, h('input', { type: 'search', value: categoriaConsultaBusca, onChange: e => setCategoriaConsultaBusca(e.target.value), placeholder: 'Pesquisar categoria ou subcategoria...', style: { flex: 1, minWidth: 180 } }), h('span', { style: { fontSize: 12, color: 'var(--ink-soft)' } }, categorias.filter(cat => (cat.tipo || 'despesa') === categoriaTipoTab && (!categoriaConsultaBusca.trim() || String(cat.nome || '').toLowerCase().includes(categoriaConsultaBusca.toLowerCase()) || (cat.subcategorias || []).some(sub => String(sub.nome || '').toLowerCase().includes(categoriaConsultaBusca.toLowerCase())))).length + " encontrada(s)")),
-              categoriaIncluirAberto && h('form', { onSubmit: e => { handleAddCategoria(e); setCategoriaIncluirAberto(false); }, style: { display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', padding: 14, marginBottom: 14, border: '1px solid var(--line)', borderRadius: 10, background: 'var(--card)' } }, 
+              categoriaIncluirAberto && ReactDOM.createPortal(h('div', { className: 'modal-overlay', onClick: () => setCategoriaIncluirAberto(false), style: { zIndex: 2147482000 } },
+                h('div', { className: 'modal-content', onClick: e => e.stopPropagation(), style: { maxWidth: 480, width: 'calc(100% - 24px)' } },
+                  h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 } },
+                    h('h3', { style: { margin: 0 } }, 'Incluir Categoria'),
+                    h('button', { type: 'button', className: 'action-btn', onClick: () => setCategoriaIncluirAberto(false) }, h(X, { size: 16 }))
+                  ),
+                  h('form', { onSubmit: e => { handleAddCategoria(e); setCategoriaIncluirAberto(false); }, style: { display: 'flex', flexDirection: 'column', gap: 12 } },
+                    h('div', { className: 'field' }, h('label', null, 'Categoria de ' + (categoriaTipoTab === 'despesa' ? 'Despesa' : 'Receita')), h('input', { type: 'text', placeholder: 'Nome da categoria', value: novaCategoriaNome, onChange: e => setNovaCategoriaNome(e.target.value), required: true, autoFocus: true })),
+                    h('label', { style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer', background: 'var(--card)', padding: '8px 12px', borderRadius: 5, border: '1px solid var(--line)' } },
+                      h('input', { type: 'checkbox', checked: novaCategoriaIsTransferencia, onChange: e => setNovaCategoriaIsTransferencia(e.target.checked), style: { width: 'auto', margin: 0 } }),
+                      '🔄 Transferência'
+                    ),
+                    novaCategoriaIsTransferencia && h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+                      h('label', null, 'Conta contábil transitória'),
+                      h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                        h('span', { style: { fontSize: 12, flex: 1 } }, nomeContaContabilSelecionada(novaCategoriaContaContabilId)),
+                        h('button', { type: 'button', className: 'action-btn', onClick: () => abrirSeletorContaContabil('categoria-nova', null) }, h(Search, { size: 14 }), ' Vincular conta')
+                      )
+                    ),
+                    h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 } },
+                      h('button', { type: 'button', className: 'action-btn', onClick: () => setCategoriaIncluirAberto(false) }, 'Cancelar'),
+                      h('button', { type: 'submit', className: 'primary' }, h(Plus, { size: 15 }), ' Cadastrar')
+                    )
+                  )
+                )
+              ), document.body) 
                 h('input', { type: 'text', placeholder: `Nova categoria de ${categoriaTipoTab === 'despesa' ? 'despesa' : 'receita'}`, value: novaCategoriaNome, onChange: (e) => setNovaCategoriaNome(e.target.value), style: { flex: 1, minWidth: 160 }, required: true }), 
                 h('label', { style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer', background: '#fff', padding: '8px 12px', borderRadius: 5, border: '1px solid var(--line)' } }, 
                   h('input', { type: 'checkbox', checked: novaCategoriaIsTransferencia, onChange: e => setNovaCategoriaIsTransferencia(e.target.checked), style: { width: 'auto', margin: 0 } }), 
