@@ -7142,14 +7142,14 @@
               ),
               categoriaConsultarAberto && h('div', { style: { marginBottom: 14, display: 'flex', gap: 8, alignItems: 'center' } }, h('input', { type: 'search', value: categoriaConsultaBusca, onChange: e => setCategoriaConsultaBusca(e.target.value), placeholder: 'Pesquisar categoria ou subcategoria...', style: { flex: 1, minWidth: 180 } }), h('span', { style: { fontSize: 12, color: 'var(--ink-soft)' } }, categorias.filter(cat => (categoriaTipoTab === 'transferencia' ? !!cat.isTransferencia : !cat.isTransferencia && (cat.tipo || 'despesa') === categoriaTipoTab) && (!categoriaConsultaBusca.trim() || String(cat.nome || '').toLowerCase().includes(categoriaConsultaBusca.toLowerCase()) || (cat.subcategorias || []).some(sub => String(sub.nome || '').toLowerCase().includes(categoriaConsultaBusca.toLowerCase())))).length + " encontrada(s)")),
               categoriaIncluirAberto && ReactDOM.createPortal(h('div', { className: 'modal-overlay', onClick: () => setCategoriaIncluirAberto(false), style: { zIndex: 2147482000 } },
-                h('div', { className: 'modal-content', onClick: e => e.stopPropagation(), style: { maxWidth: 480, width: 'calc(100% - 24px)' } },
+                h('div', { className: 'modal-content', onClick: e => e.stopPropagation(), style: { maxWidth: 480, width: 'calc(100% - 24px)', background: '#FAF8F2', color: '#262117', border: '1px solid #D8D0BC', borderRadius: 8, boxShadow: '0 12px 36px rgba(0,0,0,0.28)', opacity: 1 } },
                   h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 } },
                     h('h3', { style: { margin: 0 } }, 'Incluir Categoria'),
                     h('button', { type: 'button', className: 'action-btn', onClick: () => setCategoriaIncluirAberto(false), style: { fontSize: 18, lineHeight: 1, padding: '4px 9px' } }, '×')
                   ),
                   h('form', { onSubmit: e => { handleAddCategoria(e); setCategoriaIncluirAberto(false); }, style: { display: 'flex', flexDirection: 'column', gap: 12 } },
                     h('div', { className: 'field' }, h('label', null, 'Categoria de ' + (categoriaTipoTab === 'transferencia' ? 'Transferência' : categoriaTipoTab === 'despesa' ? 'Despesa' : 'Receita')), h('input', { type: 'text', placeholder: 'Nome da categoria', value: novaCategoriaNome, onChange: e => setNovaCategoriaNome(e.target.value), required: true, autoFocus: true })),
-                    h('label', { style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer', background: 'var(--card)', padding: '8px 12px', borderRadius: 5, border: '1px solid var(--line)' } },
+                    h('label', { style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer', background: '#FAF8F2', color: '#262117', padding: '8px 12px', borderRadius: 5, border: '1px solid #D8D0BC' } },
                       h('input', { type: 'checkbox', checked: novaCategoriaIsTransferencia, onChange: e => setNovaCategoriaIsTransferencia(e.target.checked), style: { width: 'auto', margin: 0 } }),
                       '🔄 Transferência'
                     ),
