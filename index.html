@@ -2149,7 +2149,8 @@
           {naturezas:["PATRIMONIO_LIQUIDO"],titulo:"PATRIMÔNIO LÍQUIDO",subtitulo:"Capital e patrimônio próprio",icone:"🏛️",cor:"#64748b",fundo:"#f1f5f9"},
           {naturezas:["RECEITA"],titulo:"RECEITAS",subtitulo:"Entradas e ganhos",icone:"📈",cor:"#059669",fundo:"#ecfdf5"},
           {naturezas:["DESPESA","CUSTO"],titulo:"DESPESAS",subtitulo:"Despesas e custos já cadastrados",icone:"💸",cor:"#dc2626",fundo:"#fef2f2"},
-          {naturezas:["RESULTADO"],titulo:"RESULTADO",subtitulo:"Classificações anteriores preservadas",icone:"📊",cor:"#7c3aed",fundo:"#f5f3ff"}
+          {naturezas:["RESULTADO"],titulo:"RESULTADO",subtitulo:"Classificações anteriores preservadas",icone:"📊",cor:"#7c3aed",fundo:"#f5f3ff"},
+          {naturezas:["TRANSITORIA"],titulo:"TRANSITÓRIAS",subtitulo:"Contas de passagem e compensação",icone:"🔄",cor:"#7c3aed",fundo:"#f5f3ff"}
         ];
         const gruposVisiveis=grupos.filter(grupo=>visiveis.some(c=>grupo.naturezas.includes(String(c.natureza||"").toUpperCase())));
         const todosExpandidos=gruposVisiveis.every(grupo=>!contabGruposRecolhidos.includes(grupo.titulo));
