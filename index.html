@@ -7145,7 +7145,7 @@
                 h('div', { className: 'modal-content', onClick: e => e.stopPropagation(), style: { maxWidth: 480, width: 'calc(100% - 24px)' } },
                   h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 } },
                     h('h3', { style: { margin: 0 } }, 'Incluir Categoria'),
-                    h('button', { type: 'button', className: 'action-btn', onClick: () => setCategoriaIncluirAberto(false) }, h(X, { size: 16 }))
+                    h('button', { type: 'button', className: 'action-btn', onClick: () => setCategoriaIncluirAberto(false), style: { fontSize: 18, lineHeight: 1, padding: '4px 9px' } }, '×')
                   ),
                   h('form', { onSubmit: e => { handleAddCategoria(e); setCategoriaIncluirAberto(false); }, style: { display: 'flex', flexDirection: 'column', gap: 12 } },
                     h('div', { className: 'field' }, h('label', null, 'Categoria de ' + (categoriaTipoTab === 'transferencia' ? 'Transferência' : categoriaTipoTab === 'despesa' ? 'Despesa' : 'Receita')), h('input', { type: 'text', placeholder: 'Nome da categoria', value: novaCategoriaNome, onChange: e => setNovaCategoriaNome(e.target.value), required: true, autoFocus: true })),
