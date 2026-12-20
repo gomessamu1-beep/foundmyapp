@@ -217,7 +217,12 @@
       const [contabRegerarTodasCategorias, setContabRegerarTodasCategorias] = useState(true);
       const [contabRegerarCategorias, setContabRegerarCategorias] = useState([]);
       const [contabDivergenciasModal, setContabDivergenciasModal] = useState(false);
-      const [contabDivergencias, setContabDivergencias] = useState([]);
+      const [contabDivergencias, setContabDivergencias] = useState(() => {
+        try {
+          const usuario = JSON.parse(localStorage.getItem("foundmyapp-session-user") || "null")?.id || "default";
+          return JSON.parse(localStorage.getItem("foundmyapp-contab-pendencias-" + usuario) || "[]") || [];
+        } catch(e) { return []; }
+      });
       const [contabRegerarResumo, setContabRegerarResumo] = useState(null);
       const [contabData, setContabData] = useState(currentDate());
       const [contabPeriodoModal, setContabPeriodoModal] = useState(false);
@@ -2590,14 +2595,24 @@
           setContabRegerarModal(false);
           await carregarContabilidade();
           setContabRegerarResumo({criados,jaExistentes,semVinculo,foraPeriodo,falhas});
-          setContabDivergencias(divergencias);
-          if (divergencias.length > 0) setContabDivergenciasModal(true);
+          if (divergencias.length > 0) {
+            const usuario = session?.user?.id || "default";
+            const historicoPendencias = [...divergencias.map(d=>({...d,tentativaEm:new Date().toISOString()})), ...contabDivergencias].slice(0,500);
+            setContabDivergencias(historicoPendencias);
+            try { localStorage.setItem("foundmyapp-contab-pendencias-" + usuario, JSON.stringify(historicoPendencias)); } catch(storageError) { console.warn("Não foi possível persistir o histórico local de pendências:", storageError); }
+            setContabDivergenciasModal(true);
+          }
           else alert("Regeração concluída. Novos lançamentos: " + criados + ". Já existentes e preservados: " + jaExistentes + ". Fora do período: " + foraPeriodo + ". Nenhuma divergência ou pendência encontrada.");
         } catch (e) {
           console.error("Erro ao regerar contabilidade:", e);
           setContabErro("Não foi possível regerar a contabilidade: " + (e.message || "erro desconhecido"));
           setContabRegerarResumo({criados,jaExistentes,semVinculo,foraPeriodo,falhas:falhas+1});
-          setContabDivergencias([{data:currentDate(),descricao:"Processo de regeração contábil",valor:0,origem:"GERAL",motivo:e.message||"Erro inesperado durante a regeração.",orientacao:"Revise a mensagem de erro, confira a conexão e os dados selecionados e tente novamente."}]);
+          const novaPendencia = {data:currentDate(),descricao:"Processo de regeração contábil",valor:0,origem:"GERAL",motivo:e.message||"Erro inesperado durante a regeração.",orientacao:"Revise a mensagem de erro, confira a conexão e os dados selecionados e tente novamente.",tentativaEm:new Date().toISOString()};
+          const usuario = session?.user?.id || "default";
+          const historicoPendencias = [novaPendencia, ...contabDivergencias].slice(0,500);
+          setContabDivergencias(historicoPendencias);
+          try { localStorage.setItem("foundmyapp-contab-pendencias-" + usuario, JSON.stringify(historicoPendencias)); } catch(storageError) { console.warn("Não foi possível persistir o histórico local de pendências:", storageError); }
+          setContabDivergenciasModal(true);
           setContabDivergenciasModal(true);
         } finally {
           setContabLoading(false);
@@ -6667,6 +6682,7 @@
                 h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},
                   h('button',{type:'button',className:'action-btn',onClick:abrirPeriodoContabil},"Período de Trabalho"),
                   h('button',{type:'button',className:'primary',onClick:abrirNovoLancamentoManual},h(Plus,{size:15})," Incluir lançamento"),
+                  h('button',{type:'button',className:'action-btn',onClick:()=>setContabDivergenciasModal(true)},"Pendências"+(contabDivergencias.length?" ("+contabDivergencias.length+")":"")),
                   h('button',{type:'button',className:'action-btn',onClick:abrirModalRegerarContabilidade,disabled:contabLoading},contabLoading?"Processando...":"Regerar Contabilidade")
                 )
               ),
@@ -6747,17 +6763,20 @@
               contabDivergenciasModal && h('div',{className:'modal-overlay',style:{zIndex:10200}},
                 h('div',{className:'modal-content',onClick:e=>e.stopPropagation(),style:{maxWidth:900,width:'min(900px, calc(100vw - 28px))',maxHeight:'85vh',overflowY:'auto'}},
                   h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,marginBottom:14}},
-                    h('div',null,h('h3',{style:{margin:0,color:'var(--red)'}},"Divergências e Pendências"),h('div',{style:{fontSize:12,color:'var(--ink-soft)',marginTop:4}},"A regeração encontrou itens que precisam de correção.")),
+                    h('div',null,h('h3',{style:{margin:0,color:'var(--red)'}},"Pendências da Contabilidade"),h('div',{style:{fontSize:12,color:'var(--ink-soft)',marginTop:4}},"Consulte as divergências registradas nas tentativas de regeração.")),
                     h('button',{type:'button',className:'action-btn',onClick:()=>setContabDivergenciasModal(false)},"✕")
                   ),
                   contabRegerarResumo && h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(115px,1fr))',gap:8,marginBottom:14}},
                     [['Novos lançamentos',contabRegerarResumo.criados],['Já existentes',contabRegerarResumo.jaExistentes],['Sem vínculo',contabRegerarResumo.semVinculo],['Falhas',contabRegerarResumo.falhas]].map(([label,value])=>h('div',{key:label,style:{padding:10,border:'1px solid var(--line)',borderRadius:8,background:'var(--paper)'}},h('div',{style:{fontSize:11,color:'var(--ink-soft)'}},label),h('strong',{style:{fontSize:18}},String(value)))),
                   ),
-                  h('div',{style:{overflowX:'auto'}},
+                  contabDivergencias.length===0 && h('div',{style:{padding:20,textAlign:'center',color:'var(--ink-soft)',border:'1px solid var(--line)',borderRadius:8,marginBottom:12}} ,"Nenhuma pendência foi registrada até o momento."),
+                  contabDivergencias.length>0 && h('div',{style:{display:'flex',justifyContent:'flex-end',marginBottom:8}},h('button',{type:'button',className:'action-btn',onClick:()=>{const usuario=session?.user?.id||'default';setContabDivergencias([]);try{localStorage.removeItem('foundmyapp-contab-pendencias-'+usuario);}catch(e){console.warn(e);}}},"Limpar histórico local")),
+                  contabDivergencias.length>0 && h('div',{style:{overflowX:'auto'}},
                     h('table',{style:{width:'100%',borderCollapse:'collapse',fontSize:12}},
-                      h('thead',null,h('tr',null,['Data','Lançamento','Valor','Origem','Divergência / Pendência','Como corrigir'].map(t=>h('th',{key:t,style:{textAlign:'left',padding:'9px 7px',borderBottom:'1px solid var(--line)',background:'var(--paper)'}},t)))),
+                      h('thead',null,h('tr',null,['Data do lançamento','Registrada em','Lançamento','Valor','Origem','Divergência / Pendência','Como corrigir'].map(t=>h('th',{key:t,style:{textAlign:'left',padding:'9px 7px',borderBottom:'1px solid var(--line)',background:'var(--paper)'}},t)))),
                       h('tbody',null,contabDivergencias.map((d,i)=>h('tr',{key:i},
                         h('td',{style:{padding:'9px 7px',borderBottom:'1px solid var(--line)',whiteSpace:'nowrap'}},formatDateBR(d.data)),
+                        h('td',{style:{padding:'9px 7px',borderBottom:'1px solid var(--line)',whiteSpace:'nowrap'}},d.tentativaEm?new Date(d.tentativaEm).toLocaleString('pt-BR'):'—'),
                         h('td',{style:{padding:'9px 7px',borderBottom:'1px solid var(--line)',minWidth:140}},d.descricao||'—'),
                         h('td',{style:{padding:'9px 7px',borderBottom:'1px solid var(--line)',whiteSpace:'nowrap'}},Number(d.valor||0)>0?formatBRL(Number(d.valor)): '—'),
                         h('td',{style:{padding:'9px 7px',borderBottom:'1px solid var(--line)'}},d.origem||'—'),
