@@ -2232,6 +2232,7 @@
         const larguraUltimoNivel = gruposMascara[gruposMascara.length - 1] ? gruposMascara[gruposMascara.length - 1].length : 0;
         if (nivelConta >= 2 && !contabContaPai) return alert("A partir do segundo nível, é obrigatório informar a conta mãe.");
         if (contabContaPai && !contabPlano.some(c => c.id === contabContaPai && c.tipo === "SINTETICA")) return alert("A conta mãe precisa ser uma conta sintética válida.");
+        if (String(contabNatureza || "").toUpperCase() === "TRANSITORIA" && codigoFormatado.split(".")[0] !== "9") return alert("As contas da classificação Transitórias devem começar com o código 9.");
         if (!contabEditandoId && contabTipo === "ANALITICA" && (nivelConta !== ultimoNivelMascara || codigoFormatado.split(".").pop().length !== 6 || larguraUltimoNivel !== 6)) return alert("A conta analítica deve ser criada no último nível, com exatamente 6 números.");
         if (!contabEditandoId && contabTipo === "SINTETICA" && nivelConta >= ultimoNivelMascara) return alert("O último nível da máscara é reservado para contas analíticas com 6 números.");
         const payload = { user_id: session.user.id, codigo: codigoFormatado, descricao: contabDescricao.trim(), natureza: contabNatureza, tipo: contabTipo, conta_pai_id: contabContaPai || null, aceita_lancamento: contabTipo === "ANALITICA", ativa: true };
