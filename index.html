@@ -6767,7 +6767,7 @@
                   ),
                   h('div',{style:{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap',marginTop:16}},
                     h('div',{style:{fontSize:12,color:'var(--ink-soft)',alignSelf:'center'}},"Os lançamentos que foram gravados com sucesso foram preservados."),
-                    h('div',{style:{display:'flex',gap:8}},h('button',{type:'button',className:'action-btn',onClick:()=>{setContabDivergenciasModal(false);abrirModalRegerarContabilidade();}},"Regerar novamente"),h('button',{type:'button',className:'primary',onClick:()=>setContabDivergenciasModal(false)},"Fechar"))
+                    h('div',{style:{display:'flex',gap:8}},h('button',{type:'button',className:'action-btn',onClick:()=>{setContabDivergenciasModal(false);setContabRegerarModal(true);}},"Regerar novamente"),h('button',{type:'button',className:'primary',onClick:()=>setContabDivergenciasModal(false)},"Fechar"))
                   )
                 )
               ),
