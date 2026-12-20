@@ -216,6 +216,9 @@
       const [contabRegerarFim, setContabRegerarFim] = useState(currentDate());
       const [contabRegerarTodasCategorias, setContabRegerarTodasCategorias] = useState(true);
       const [contabRegerarCategorias, setContabRegerarCategorias] = useState([]);
+      const [contabDivergenciasModal, setContabDivergenciasModal] = useState(false);
+      const [contabDivergencias, setContabDivergencias] = useState([]);
+      const [contabRegerarResumo, setContabRegerarResumo] = useState(null);
       const [contabData, setContabData] = useState(currentDate());
       const [contabPeriodoModal, setContabPeriodoModal] = useState(false);
       const [contabPeriodo, setContabPeriodo] = useState(() => {
@@ -2524,6 +2527,7 @@
         const categoriasAlvo = contabRegerarTodasCategorias ? null : contabRegerarCategorias;
         if (!confirm("Confirma regerar a contabilidade de " + contabRegerarIni.split("-").reverse().join("/") + " até " + contabRegerarFim.split("-").reverse().join("/") + (contabRegerarTodasCategorias ? ", para todas as categorias" : ", para " + categoriasAlvo.length + " categoria(s)") + "? Os lançamentos contábeis existentes serão preservados e não serão duplicados.")) return;
         let criados = 0, jaExistentes = 0, semVinculo = 0, foraPeriodo = 0, falhas = 0;
+        const divergencias = [];
         setContabLoading(true);
         setContabErro("");
         try {
@@ -2546,16 +2550,26 @@
             const contaFornecedores = contabPlano.find(x => String(x.descricao || "").trim().toUpperCase() === "FORNECEDORES" && x.natureza === "PASSIVO" && x.tipo === "ANALITICA" && x.ativa !== false && x.aceita_lancamento !== false);
             const contaJuros = contabPlano.find(x => String(x.id) === String(contabContaAcrescimoId));
             const valor = f.tipo === "fatura" ? Number(p.total || 0) : f.tipo === "pagarCartao" ? Number(p.valorPagamentoCartao || p.valorParcela || p.total || 0) : Number(p.valorParcela || p.valor || p.total || 0);
-            if (f.tipo === "pagarCartao" ? (!contaBanco || !contaFornecedores || !(valor > 0) || (Number(p.jurosPagamentoCartao || 0) > 0 && !contaJuros)) : (!contaBanco || !contaCategoria || !(valor > 0))) { semVinculo++; continue; }
+            if (f.tipo === "pagarCartao" ? (!contaBanco || !contaFornecedores || !(valor > 0) || (Number(p.jurosPagamentoCartao || 0) > 0 && !contaJuros)) : (!contaBanco || !contaCategoria || !(valor > 0))) {
+              semVinculo++;
+              const pendencias = [];
+              if (!contaBanco) pendencias.push(f.tipo === "fatura" || f.tipo === "pagarCartao" ? "Cartão sem conta contábil vinculada" : "Banco da baixa sem conta contábil vinculada");
+              if (f.tipo === "pagarCartao" && !contaFornecedores) pendencias.push("Conta analítica PASSIVO 'FORNECEDORES' não cadastrada/ativa");
+              if (f.tipo !== "pagarCartao" && !contaCategoria) pendencias.push("Subcategoria sem conta contábil vinculada");
+              if (f.tipo === "pagarCartao" && Number(p.jurosPagamentoCartao || 0) > 0 && !contaJuros) pendencias.push("Conta contábil de acréscimos/juros não configurada");
+              if (!(valor > 0)) pendencias.push("Valor do lançamento inválido ou zerado");
+              divergencias.push({data:dataMov, descricao:p.descricao || p.nome || "Lançamento sem descrição", valor, origem:f.origem, motivo:pendencias.join("; "), orientacao:"Abra o cadastro da subcategoria, banco ou cartão e vincule as contas contábeis necessárias. Confira também o valor do lançamento."});
+              continue;
+            }
             const { data: existente, error: erroBusca } = await supabaseClient.from("contabilidade_lancamentos").select("id").eq("user_id",userId).eq("origem",f.origem).eq("origem_id",String(p.id)).maybeSingle();
-            if (erroBusca) { console.error("Falha ao verificar lançamento contábil existente:", erroBusca); falhas++; continue; }
+            if (erroBusca) { console.error("Falha ao verificar lançamento contábil existente:", erroBusca); falhas++; divergencias.push({data:dataMov,descricao:p.descricao||"Lançamento sem descrição",valor,origem:f.origem,motivo:"Erro ao consultar se o lançamento contábil já existe: "+(erroBusca.message||"erro não identificado"),orientacao:"Verifique a conexão com o Supabase e tente regerar novamente."}); continue; }
             if (existente) { jaExistentes++; continue; }
             const historico = f.tipo === "fatura"
               ? "Compra no cartão " + (cartao?.nome || "") + ": " + (p.descricao || "Despesa")
               : f.tipo === "pagarCartao" ? "Pagamento com cartão " + (cartao?.nome || "") + ": " + (p.descricao || "Conta a pagar")
               : (f.tipo === "despesa" ? "Pagamento: " : "Recebimento: ") + (p.descricao || "Movimento financeiro");
             const { data: cab, error } = await supabaseClient.from("contabilidade_lancamentos").insert({ user_id:userId, data_lancamento:dataMov, competencia:String(dataMov).slice(0,7)+"-01", historico, origem:f.origem, origem_id:String(p.id), status:"EFETIVADO", total_debito:valor, total_credito:valor }).select().single();
-            if (error || !cab) { console.error("Falha ao criar lançamento contábil:", error); falhas++; continue; }
+            if (error || !cab) { console.error("Falha ao criar lançamento contábil:", error); falhas++; divergencias.push({data:dataMov,descricao:p.descricao||"Lançamento sem descrição",valor,origem:f.origem,motivo:"Não foi possível gravar o cabeçalho contábil: "+(error?.message||"erro não identificado"),orientacao:"Confira os dados do lançamento e as permissões de gravação. Depois tente regerar novamente."}); continue; }
             const partidas = f.tipo === "pagarCartao"
               ? [
                   { user_id:userId,lancamento_id:cab.id,conta_id:contaFornecedores.id,sequencia:1,historico,debito:Number(p.valorPagamentoCartao || 0)-Number(p.jurosPagamentoCartao || 0),credito:0 },
@@ -2570,14 +2584,21 @@
               await supabaseClient.from("contabilidade_lancamentos").delete().eq("id",cab.id).eq("user_id",userId);
               console.error("Falha ao criar partidas contábeis:", erroPartidas);
               falhas++;
+              divergencias.push({data:dataMov,descricao:p.descricao||"Lançamento sem descrição",valor,origem:f.origem,motivo:"Falha ao gravar as partidas contábeis: "+(erroPartidas.message||"erro não identificado"),orientacao:"O cabeçalho parcial foi removido automaticamente. Verifique os vínculos das contas e tente regerar novamente."});
             } else criados++;
           }
           setContabRegerarModal(false);
           await carregarContabilidade();
-          alert("Regeração concluída. Novos lançamentos: " + criados + ". Já existentes e preservados: " + jaExistentes + ". Sem vínculo contábil na categoria/subcategoria ou no banco: " + semVinculo + ". Fora do período: " + foraPeriodo + ". Falhas: " + falhas + ".");
+          setContabRegerarResumo({criados,jaExistentes,semVinculo,foraPeriodo,falhas});
+          setContabDivergencias(divergencias);
+          if (divergencias.length > 0) setContabDivergenciasModal(true);
+          else alert("Regeração concluída. Novos lançamentos: " + criados + ". Já existentes e preservados: " + jaExistentes + ". Fora do período: " + foraPeriodo + ". Nenhuma divergência ou pendência encontrada.");
         } catch (e) {
           console.error("Erro ao regerar contabilidade:", e);
           setContabErro("Não foi possível regerar a contabilidade: " + (e.message || "erro desconhecido"));
+          setContabRegerarResumo({criados,jaExistentes,semVinculo,foraPeriodo,falhas:falhas+1});
+          setContabDivergencias([{data:currentDate(),descricao:"Processo de regeração contábil",valor:0,origem:"GERAL",motivo:e.message||"Erro inesperado durante a regeração.",orientacao:"Revise a mensagem de erro, confira a conexão e os dados selecionados e tente novamente."}]);
+          setContabDivergenciasModal(true);
         } finally {
           setContabLoading(false);
         }
@@ -6720,6 +6741,33 @@
                   h('div',{style:{display:'flex',justifyContent:'flex-end',gap:8,marginTop:16}},
                     h('button',{type:'button',className:'action-btn',onClick:()=>setContabRegerarModal(false),disabled:contabLoading},"Cancelar"),
                     h('button',{type:'button',className:'primary',onClick:sincronizarBaixasFinanceiras,disabled:contabLoading},contabLoading?"Processando...":"Confirmar e regerar")
+                  )
+                )
+              ),
+              contabDivergenciasModal && h('div',{className:'modal-overlay',style:{zIndex:10200}},
+                h('div',{className:'modal-content',onClick:e=>e.stopPropagation(),style:{maxWidth:900,width:'min(900px, calc(100vw - 28px))',maxHeight:'85vh',overflowY:'auto'}},
+                  h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,marginBottom:14}},
+                    h('div',null,h('h3',{style:{margin:0,color:'var(--red)'}},"Divergências e Pendências"),h('div',{style:{fontSize:12,color:'var(--ink-soft)',marginTop:4}},"A regeração encontrou itens que precisam de correção.")),
+                    h('button',{type:'button',className:'action-btn',onClick:()=>setContabDivergenciasModal(false)},"✕")
+                  ),
+                  contabRegerarResumo && h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(115px,1fr))',gap:8,marginBottom:14}},
+                    [['Novos lançamentos',contabRegerarResumo.criados],['Já existentes',contabRegerarResumo.jaExistentes],['Sem vínculo',contabRegerarResumo.semVinculo],['Falhas',contabRegerarResumo.falhas]].map(([label,value])=>h('div',{key:label,style:{padding:10,border:'1px solid var(--line)',borderRadius:8,background:'var(--paper)'}},h('div',{style:{fontSize:11,color:'var(--ink-soft)'}},label),h('strong',{style:{fontSize:18}},String(value)))),
+                  ),
+                  h('div',{style:{overflowX:'auto'}},
+                    h('table',{style:{width:'100%',borderCollapse:'collapse',fontSize:12}},
+                      h('thead',null,h('tr',null,['Data','Lançamento','Valor','Origem','Divergência / Pendência','Como corrigir'].map(t=>h('th',{key:t,style:{textAlign:'left',padding:'9px 7px',borderBottom:'1px solid var(--line)',background:'var(--paper)'}},t)))),
+                      h('tbody',null,contabDivergencias.map((d,i)=>h('tr',{key:i},
+                        h('td',{style:{padding:'9px 7px',borderBottom:'1px solid var(--line)',whiteSpace:'nowrap'}},formatDateBR(d.data)),
+                        h('td',{style:{padding:'9px 7px',borderBottom:'1px solid var(--line)',minWidth:140}},d.descricao||'—'),
+                        h('td',{style:{padding:'9px 7px',borderBottom:'1px solid var(--line)',whiteSpace:'nowrap'}},Number(d.valor||0)>0?formatBRL(Number(d.valor)): '—'),
+                        h('td',{style:{padding:'9px 7px',borderBottom:'1px solid var(--line)'}},d.origem||'—'),
+                        h('td',{style:{padding:'9px 7px',borderBottom:'1px solid var(--line)',minWidth:210,color:'var(--red)',fontWeight:600}},d.motivo||'Pendência não detalhada'),
+                        h('td',{style:{padding:'9px 7px',borderBottom:'1px solid var(--line)',minWidth:220}},d.orientacao||'Corrija os vínculos e tente novamente.')
+                      ))))
+                  ),
+                  h('div',{style:{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap',marginTop:16}},
+                    h('div',{style:{fontSize:12,color:'var(--ink-soft)',alignSelf:'center'}},"Os lançamentos que foram gravados com sucesso foram preservados."),
+                    h('div',{style:{display:'flex',gap:8}},h('button',{type:'button',className:'action-btn',onClick:()=>{setContabDivergenciasModal(false);abrirModalRegerarContabilidade();}},"Regerar novamente"),h('button',{type:'button',className:'primary',onClick:()=>setContabDivergenciasModal(false)},"Fechar"))
                   )
                 )
               ),
